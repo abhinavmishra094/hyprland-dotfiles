@@ -1,7 +1,7 @@
 [Unit]
 Description=Bitwarden desktop
 PartOf=graphical-session.target
-After=graphical-session-pre.target waybar.service
+After=graphical-session-pre.target
 
 [Service]
 Type=exec

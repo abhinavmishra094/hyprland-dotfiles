@@ -24,7 +24,7 @@ A comprehensive Hyprland configuration featuring a modular setup with multiple a
 - **Wofi** - Wayland-native application launcher
 
 ### Status Bar
-- **Waybar** - Highly customizable status bar with:
+- **Quickshell** - Custom QML status bar with:
   - Hyprland workspaces
   - Window title
   - System tray
@@ -53,11 +53,11 @@ A comprehensive Hyprland configuration featuring a modular setup with multiple a
 │   ├── animations.conf    # Animation settings
 │   ├── decoration.conf    # Window decorations
 │   └── ...                # Additional modular configs
-├── waybar/
-│   ├── config.jsonc       # Waybar configuration
-│   ├── style.css          # Waybar styling
-│   └── scripts/
-│       └── waybar-wttr.py # Weather script
+├── quickshell/
+│   ├── shell.qml          # Quickshell entry point
+│   ├── components/        # Shared QML components
+│   ├── modules/bar/       # Bar modules and dashboard
+│   └── theme/             # Static and generated theme values
 ├── rofi/
 │   ├── config.rasi        # Main Rofi config
 │   ├── themes/            # Theme collection
@@ -82,7 +82,7 @@ Install required packages:
 
 ```bash
 # Arch Linux (using yay)
-yay -S hyprland hyprpaper hyprlock hypridle waybar rofi-wayland wofi dunst kitty
+yay -S hyprland hyprpaper hyprlock hypridle quickshell rofi-wayland wofi dunst kitty
 
 # Additional dependencies
 yay -S wl-clipboard swww wlsunset waypaper copyq
@@ -96,7 +96,7 @@ yay -S polkit-kde-agent gnome-keyring blueman network-manager-applet
 ```bash
 # Backup existing configs
 mv ~/.config/hypr ~/.config/hypr.bak
-mv ~/.config/waybar ~/.config/waybar.bak
+mv ~/.config/quickshell ~/.config/quickshell.bak
 mv ~/.config/rofi ~/.config/rofi.bak
 mv ~/.config/wofi ~/.config/wofi.bak
 mv ~/.config/dunst ~/.config/dunst.bak
@@ -107,7 +107,7 @@ cd ~/.config
 git clone https://github.com/abhinavmishra094/hyprland-dotfiles.git temp
 
 # Copy configs
-cp -r temp/hypr temp/waybar temp/rofi temp/wofi temp/dunst temp/kitty .
+cp -r temp/hypr temp/quickshell temp/rofi temp/wofi temp/dunst temp/kitty .
 
 # Clean up
 rm -rf temp
@@ -164,8 +164,8 @@ Multiple theme options available in `rofi/themes/` and `rofi/applets/styles/`:
 
 To switch themes, modify the `@import` line in `rofi/config.rasi`.
 
-### Waybar Styling
-Edit `waybar/style.css` to customize the status bar appearance.
+### Quickshell Styling
+Edit `quickshell/theme/Theme.qml` to customize the status bar appearance.
 
 ## 🔧 Customization
 
@@ -191,7 +191,7 @@ windowrule = workspace 2, ^(firefox)$
 
 ### Required
 - `hyprland` - Window manager
-- `waybar` - Status bar
+- `quickshell` - Status bar and dashboard
 - `kitty` - Terminal emulator
 - `dunst` - Notifications
 - `rofi-wayland` or `wofi` - Application launcher
@@ -219,7 +219,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - [Hyprland](https://hyprland.org/) - The amazing Wayland compositor
 - [Rofi](https://github.com/davatorium/rofi) - Application launcher
-- [Waybar](https://github.com/Alexays/Waybar) - Status bar
+- [Quickshell](https://quickshell.org/) - QML desktop shell toolkit
 - [Catppuccin](https://catppuccin.com/) - Color schemes
 - [Nord](https://www.nordtheme.com/) - Arctic color palette
 

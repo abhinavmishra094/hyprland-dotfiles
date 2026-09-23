@@ -36,6 +36,7 @@ OFFICIAL_PACKAGES=(
   qt5ct
   qt6-wayland
   qt6ct
+  quickshell
   rofi
   signal-desktop
   slurp
@@ -43,7 +44,6 @@ OFFICIAL_PACKAGES=(
   ttf-cascadia-code-nerd
   ttf-font-awesome
   ttf-jetbrains-mono-nerd
-  waybar
   waypaper
   wayvnc
   wl-clipboard
@@ -68,7 +68,7 @@ CONFIG_DIRS=(
   gtk-4.0
   hypr
   mako
-  waybar
+  quickshell
   rofi
   sunshine
   swaylock
@@ -96,6 +96,7 @@ CONFIG_FILES=(
   kdeglobals
   systemd/user/bitwarden.service
   systemd/user/hyprland-session.target
+  systemd/user/quickshell.service
   systemd/user/sunshine.service
   wayvnc/config.example
 )
