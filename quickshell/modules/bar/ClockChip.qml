@@ -64,8 +64,11 @@ Chip {
 
     MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
+        onEntered: root.hovered = true
+        onExited: root.hovered = false
         onClicked: dashboard.open = !dashboard.open
     }
 

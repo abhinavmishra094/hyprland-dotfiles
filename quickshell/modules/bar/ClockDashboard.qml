@@ -21,6 +21,8 @@ Item {
     property double lastTxBytes: -1
     property double lastSampleMs: 0
     property var wifiRows: []
+    readonly property int islandWidth: Math.min(720, Math.max(560, panelWindow.width - Theme.outerMargin * 4))
+    readonly property int islandHeight: 440
 
     function monthTitle() {
         return Qt.formatDateTime(monthDate, "MMMM yyyy");
@@ -112,7 +114,6 @@ Item {
     height: 0
     onOpenChanged: {
         overlay.visible = open;
-        popup.visible = open;
         if (open) {
             lastRxBytes = -1;
             lastTxBytes = -1;
@@ -151,15 +152,15 @@ Item {
     PopupWindow {
         id: popup
 
-        visible: false
+        visible: root.open
         color: "transparent"
-        implicitWidth: 620
-        implicitHeight: 470
+        implicitWidth: root.islandWidth
+        implicitHeight: root.islandHeight
 
         anchor {
             window: root.panelWindow
-            rect.x: Math.max(Theme.outerMargin, Math.min(root.panelWindow.width - Theme.outerMargin - popup.implicitWidth, root.anchorCenterX() - (popup.implicitWidth / 2)))
-            rect.y: root.panelWindow.height + 6
+            rect.x: Math.max(Theme.outerMargin, (root.panelWindow.width - popup.implicitWidth) / 2)
+            rect.y: root.panelWindow.height + Theme.innerSpacing
             adjustment: PopupAdjustment.All
         }
 
@@ -267,24 +268,46 @@ Item {
         }
 
         Rectangle {
+            id: islandSurface
+
             anchors.fill: parent
-            radius: 14
-            color: Theme.panel
+            opacity: root.open ? 1 : 0
+            radius: 26
+            color: Theme.barSurface
             border.width: 1
-            border.color: Theme.border
+            border.color: Theme.barBorder
+
+            transform: Scale {
+                origin.x: islandSurface.width / 2
+                origin.y: 0
+                xScale: root.open ? 1 : 0.88
+                yScale: root.open ? 1 : 0.88
+
+                Behavior on xScale {
+                    NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
+                }
+
+                Behavior on yScale {
+                    NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
+                }
+            }
+
+            Behavior on opacity {
+                NumberAnimation { duration: 140 }
+            }
 
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: 16
-                spacing: 16
+                anchors.margins: 18
+                spacing: 14
 
                 Rectangle {
                     Layout.fillHeight: true
-                    Layout.preferredWidth: 240
-                    radius: 12
-                    color: Theme.hover
+                    Layout.preferredWidth: 270
+                    radius: 19
+                    color: Theme.barSurfaceHover
                     border.width: 1
-                    border.color: Theme.border
+                    border.color: Theme.barBorder
 
                     Column {
                         anchors.fill: parent
@@ -429,10 +452,10 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: 12
-                    color: Theme.hover
+                    radius: 19
+                    color: Theme.barSurfaceHover
                     border.width: 1
-                    border.color: Theme.border
+                    border.color: Theme.barBorder
 
                     Column {
                         anchors.fill: parent
