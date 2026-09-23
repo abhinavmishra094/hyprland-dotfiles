@@ -8,6 +8,7 @@ Chip {
     id: root
 
     required property var panelWindow
+    readonly property bool launcherOpen: launcher.open
     implicitWidth: actions.implicitWidth + Theme.chipPadding * 2
 
     LauncherPanel {
@@ -18,6 +19,10 @@ Chip {
 
     function showMode(prefix) {
         launcher.showMode(prefix);
+    }
+
+    function closeLauncher() {
+        launcher.open = false;
     }
 
     RowLayout {

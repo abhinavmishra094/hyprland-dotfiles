@@ -16,6 +16,8 @@ Item {
     property string query: ""
     property int selectedIndex: 0
     property var results: []
+    property var launches: ({})
+    property var favourites: []
     readonly property string modeIcon: query.startsWith("=") ? "󰃬" : query.startsWith("@") ? "󰖯" : query.startsWith("'") ? "󰅍" : query.startsWith(">") ? "󰆍" : "󰀻"
 
     function filterApplications(value) {
@@ -50,7 +52,42 @@ Item {
             return actions.filter((entry) => term === "" || entry.name.toLowerCase().includes(term));
         }
         const matching = applications.filter((app) => needle === "" || app.name.toLowerCase().includes(needle) || app.keywords.includes(needle));
+        matching.sort((left, right) => {
+            if (needle !== "") {
+                const leftStarts = left.name.toLowerCase().startsWith(needle) ? 0 : 1;
+                const rightStarts = right.name.toLowerCase().startsWith(needle) ? 0 : 1;
+                if (leftStarts !== rightStarts)
+                    return leftStarts - rightStarts;
+            }
+            const scoreDifference = weight(right.id) - weight(left.id);
+            if (Math.abs(scoreDifference) > 0.001)
+                return scoreDifference;
+            const leftFavourite = favourites.indexOf(left.id);
+            const rightFavourite = favourites.indexOf(right.id);
+            if (leftFavourite >= 0 && rightFavourite >= 0 && leftFavourite !== rightFavourite)
+                return leftFavourite - rightFavourite;
+            return left.name.localeCompare(right.name);
+        });
         return matching.slice(0, 9).map((app) => Object.assign({ kind: "app" }, app));
+    }
+
+    function score(id) {
+        const launch = launches[id];
+        if (!launch)
+            return 0;
+        const age = Date.now() - (launch.last || 0);
+        return (launch.count || 0) * Math.pow(0.5, age / (30 * 24 * 60 * 60 * 1000));
+    }
+
+    function weight(id) {
+        return score(id) + (favourites.indexOf(id) >= 0 ? 1 : 0);
+    }
+
+    function recordLaunch(id) {
+        const updated = Object.assign({}, launches);
+        updated[id] = { count: score(id) + 1, last: Date.now() };
+        launches = updated;
+        historyAdapter.launches = updated;
     }
 
     function rebuildResults() {
@@ -92,8 +129,10 @@ Item {
     function launch(entry) {
         if (!entry)
             return;
-        if (entry.kind === "app")
+        if (entry.kind === "app") {
+            recordLaunch(entry.id);
             Quickshell.execDetached(["gtk-launch", entry.id]);
+        }
         else if (entry.kind === "window")
             Quickshell.execDetached(["hyprctl", "dispatch", "focuswindow", `address:${entry.address}`]);
         else if (entry.kind === "clipboard")
@@ -105,8 +144,42 @@ Item {
         open = false;
     }
 
+    onOpenChanged: {
+        if (open)
+            Qt.callLater(() => searchField.forceActiveFocus());
+    }
+
     width: 0
     height: 0
+
+    FileView {
+        path: `${Quickshell.stateDir}/launcher-history.json`
+        watchChanges: true
+        onFileChanged: reload()
+        onAdapterUpdated: writeAdapter()
+        onLoaded: root.launches = historyAdapter.launches || ({})
+        onLoadFailed: writeAdapter()
+
+        JsonAdapter {
+            id: historyAdapter
+            property var launches: ({})
+        }
+    }
+
+    FileView {
+        path: Quickshell.shellPath("config/launcher.json")
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            root.favourites = launcherConfig.favourites || [];
+            root.rebuildResults();
+        }
+
+        JsonAdapter {
+            id: launcherConfig
+            property var favourites: []
+        }
+    }
 
     IpcHandler {
         target: "islandLauncher"
@@ -167,32 +240,43 @@ Item {
 
     PanelWindow {
         id: overlay
-        visible: root.open
+        visible: false
         color: "transparent"
         aboveWindows: true
-        focusable: true
+        focusable: false
         screen: root.panelWindow.screen
         anchors { top: true; left: true; right: true; bottom: true }
         margins.top: root.panelWindow.height + Theme.innerSpacing
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
     }
 
-    PopupWindow {
+    PanelWindow {
         id: popup
         visible: root.open
         color: "transparent"
-        implicitWidth: Math.min(580, root.panelWindow.width - Theme.outerMargin * 4)
-        implicitHeight: 570
+        screen: root.panelWindow.screen
+        aboveWindows: true
+        focusable: true
+        exclusiveZone: 0
+        implicitHeight: root.panelWindow.height + Theme.innerSpacing + 570
 
-        anchor {
-            window: root.panelWindow
-            rect.x: Math.max(Theme.outerMargin, (root.panelWindow.width - popup.implicitWidth) / 2)
-            rect.y: root.panelWindow.height + Theme.innerSpacing
-            adjustment: PopupAdjustment.All
+        anchors {
+            top: true
+            left: true
+            right: true
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.open = false
         }
 
         Rectangle {
-            anchors.fill: parent
+            width: Math.min(580, popup.width - Theme.outerMargin * 4)
+            height: 570
+            anchors.top: parent.top
+            anchors.topMargin: root.panelWindow.height + Theme.innerSpacing
+            anchors.horizontalCenter: parent.horizontalCenter
             radius: 26
             color: Theme.barSurface
             border.width: 1
