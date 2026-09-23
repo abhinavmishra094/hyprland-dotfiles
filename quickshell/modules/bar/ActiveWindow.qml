@@ -16,7 +16,7 @@ Chip {
         activeWindowProcess.running = true;
     }
 
-    implicitWidth: Math.max(minChipWidth, title.implicitWidth + Theme.chipPadding * 2)
+    implicitWidth: activeTitle === "" ? minChipWidth : Math.max(minChipWidth, title.implicitWidth + Theme.chipPadding * 2)
     width: Math.min(maxWidth, implicitWidth)
     Component.onCompleted: refreshTitle()
 
@@ -55,11 +55,19 @@ Chip {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
-        text: root.activeTitle
+        text: root.activeTitle === "" ? "󰣇" : root.activeTitle
         color: Theme.foreground
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
         font.weight: Theme.fontWeight
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.NoButton
+        onEntered: root.hovered = true
+        onExited: root.hovered = false
     }
 
 }

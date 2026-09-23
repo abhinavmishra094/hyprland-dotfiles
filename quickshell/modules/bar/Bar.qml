@@ -12,8 +12,8 @@ PanelWindow {
     color: "transparent"
     aboveWindows: true
     focusable: false
-    exclusiveZone: Theme.chipHeight + Theme.outerMargin + 6
-    implicitHeight: Theme.chipHeight + Theme.outerMargin + 6
+    exclusiveZone: Theme.chipHeight + Theme.outerMargin * 2
+    implicitHeight: Theme.chipHeight + Theme.outerMargin * 2
 
     anchors {
         top: true
@@ -25,23 +25,25 @@ PanelWindow {
         anchors.fill: parent
         color: "transparent"
 
-        WorkspaceList {
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.outerMargin
-            anchors.top: parent.top
-            anchors.topMargin: Theme.outerMargin
-        }
-
         RowLayout {
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.outerMargin
+            id: barContent
+
+            anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             anchors.topMargin: Theme.outerMargin
             spacing: Theme.innerSpacing
 
-            Tray {
-                panelWindow: barWindow
+            WorkspaceList {
                 Layout.alignment: Qt.AlignVCenter
+            }
+
+            LauncherGroup {
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            ActiveWindow {
+                Layout.alignment: Qt.AlignVCenter
+                maxWidth: Math.max(180, Math.min(420, barWindow.width * 0.25))
             }
 
             ClockAudioGroup {
@@ -49,13 +51,10 @@ PanelWindow {
                 Layout.alignment: Qt.AlignVCenter
             }
 
-        }
-
-        ActiveWindow {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: Theme.outerMargin
-            maxWidth: Math.min(560, parent.width - 240)
+            Tray {
+                panelWindow: barWindow
+                Layout.alignment: Qt.AlignVCenter
+            }
         }
 
     }

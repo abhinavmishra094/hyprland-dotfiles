@@ -28,12 +28,15 @@ QtObject {
     readonly property string fontFamily: "Cartograph CF Nerd Font"
     readonly property int fontSize: 20
     readonly property int fontWeight: Font.Bold
-    readonly property int radius: 10
+    readonly property color barSurface: "#0a0a0d"
+    readonly property color barSurfaceHover: "#17171d"
+    readonly property color barBorder: "#2b2b33"
+    readonly property int radius: 19
     readonly property int borderWidth: 1
-    readonly property int chipHeight: 38
-    readonly property int outerMargin: 4
-    readonly property int innerSpacing: 5
-    readonly property int chipPadding: 10
+    readonly property int chipHeight: 40
+    readonly property int outerMargin: 8
+    readonly property int innerSpacing: 7
+    readonly property int chipPadding: 12
     readonly property int trayIconSize: 20
     readonly property int traySpacing: 10
 }
