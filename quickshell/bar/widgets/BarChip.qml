@@ -88,7 +88,7 @@ Item {
         visible: root.button
         text: root.door ? root.door.glyph : ""
         font.family: Theme.fontMono
-        font.pixelSize: Math.round(Theme.capsuleHeight * 0.44)
+        font.pixelSize: Theme.barIconSize
         color: Theme.text
     }
 

@@ -52,7 +52,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Qt.formatDateTime(clock.date, root.format)
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeRegular
+                    font.pixelSize: Theme.barFontSize
                     font.weight: Font.DemiBold
                     color: Theme.text
                 }
@@ -62,7 +62,7 @@ Item {
                     visible: SettingsService.clockShowsDate
                     text: Qt.formatDateTime(clock.date, "ddd d MMM")
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Math.max(9, Theme.barFontSize - 2)
                     color: Theme.textMuted
                 }
             }

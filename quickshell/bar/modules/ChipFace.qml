@@ -37,7 +37,7 @@ Item {
     readonly property bool ring: root.shape === "ring" && ModuleService.ringed.indexOf(root.moduleId) >= 0
     readonly property string value: ModuleService.valueOf(root.moduleId)
     readonly property bool figured: root.value !== ""
-    readonly property int size: Math.round(Theme.capsuleHeight * 0.44)
+    readonly property int size: Theme.barIconSize
     readonly property int pad: root.alone ? 11 : 8
     readonly property int spacing: 5
     readonly property int limit: ModuleService.figureLimit(root.moduleId)
@@ -151,7 +151,7 @@ Item {
             elide: Text.ElideRight
             text: root.value
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
+            font.pixelSize: Theme.barFontSize
             font.weight: Font.DemiBold
             font.features: { "tnum": 1 }
             color: Theme.text

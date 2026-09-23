@@ -246,6 +246,24 @@ SettingsSection {
             }
 
             SettingSlider {
+                label: Tr.t("Icon size")
+                value: SettingsService.barIconSize
+                from: 12
+                to: 32
+                unit: " px"
+                onMoved: value => SettingsService.set("barIconSize", Math.round(value))
+            }
+
+            SettingSlider {
+                label: Tr.t("Font size")
+                value: SettingsService.barFontSize
+                from: 9
+                to: 20
+                unit: " px"
+                onMoved: value => SettingsService.set("barFontSize", Math.round(value))
+            }
+
+            SettingSlider {
                 label: Tr.t("Top margin")
                 value: SettingsService.barMargin
                 from: 0

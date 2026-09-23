@@ -28,6 +28,8 @@ Singleton {
     readonly property alias clockShowsDate: config.clockShowsDate
     readonly property alias clockShowsSeconds: config.clockShowsSeconds
     readonly property alias barHeight: config.barHeight
+    readonly property alias barIconSize: config.barIconSize
+    readonly property alias barFontSize: config.barFontSize
     readonly property alias barMargin: config.barMargin
     readonly property alias islandAttached: config.islandAttached
     readonly property alias barFullWidth: config.barFullWidth
@@ -432,6 +434,8 @@ Singleton {
         // Capsule height and distance from the top edge. Every other bar
         // metric derives from `barHeight`.
         property int barHeight: 44
+        property int barIconSize: 22
+        property int barFontSize: 14
         property int barMargin: 16
 
         // A notch flush with the top edge instead of a floating capsule.

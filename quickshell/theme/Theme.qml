@@ -95,6 +95,8 @@ QtObject {
     // The bar's scale. Ring chips, the resting island and the one-capsule
     // band are all one capsule tall.
     readonly property int capsuleHeight: SettingsService.barHeight
+    readonly property int barIconSize: SettingsService.barIconSize
+    readonly property int barFontSize: SettingsService.barFontSize
     readonly property int barTopMargin: SettingsService.barMargin
     readonly property int capsuleSpacing: 8
 

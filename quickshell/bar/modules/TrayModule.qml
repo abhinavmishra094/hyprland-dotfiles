@@ -46,7 +46,7 @@ Item {
                 id: icon
 
                 anchors.centerIn: parent
-                width: Math.round(Theme.capsuleHeight * 0.5)
+                width: Theme.barIconSize
                 height: width
                 source: entry.modelData.icon
             }
