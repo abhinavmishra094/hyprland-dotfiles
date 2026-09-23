@@ -126,5 +126,15 @@ Item {
             else if (ModuleService.has(root.moduleId))
                 ModuleService.activate(root.moduleId)
         }
+
+        onWheel: wheel => {
+            if (root.moduleId !== "volume")
+                return
+            const delta = wheel.angleDelta.y !== 0
+                ? wheel.angleDelta.y : wheel.pixelDelta.y
+            if (delta !== 0)
+                AudioService.setVolume(AudioService.volume + (delta > 0 ? 5 : -5))
+            wheel.accepted = true
+        }
     }
 }
