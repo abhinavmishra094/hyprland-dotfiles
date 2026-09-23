@@ -7,7 +7,14 @@ import Quickshell
 Chip {
     id: root
 
+    required property var panelWindow
     implicitWidth: actions.implicitWidth + Theme.chipPadding * 2
+
+    LauncherPanel {
+        id: launcher
+        anchorItem: root
+        panelWindow: root.panelWindow
+    }
 
     RowLayout {
         id: actions
@@ -17,8 +24,8 @@ Chip {
 
         Repeater {
             model: [
-                { icon: "󰀻", command: ["rofi", "-show", "drun"] },
-                { icon: "󰍉", command: ["rofi", "-show", "window"] }
+                { icon: "󰀻", action: "launcher" },
+                { icon: "󰍉", action: "windows" }
             ]
 
             delegate: Rectangle {
@@ -44,7 +51,12 @@ Chip {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Quickshell.execDetached(parent.modelData.command)
+                    onClicked: {
+                        if (parent.modelData.action === "launcher")
+                            launcher.toggle();
+                        else
+                            Quickshell.execDetached(["rofi", "-show", "window"]);
+                    }
                 }
             }
         }

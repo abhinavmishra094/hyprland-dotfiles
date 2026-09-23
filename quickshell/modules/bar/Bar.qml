@@ -38,6 +38,7 @@ PanelWindow {
             }
 
             LauncherGroup {
+                panelWindow: barWindow
                 Layout.alignment: Qt.AlignVCenter
             }
 
