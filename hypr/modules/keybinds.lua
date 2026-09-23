@@ -28,7 +28,7 @@ bind("SUPER + K", sh("~/.config/hypr/keybind"))
 bind("SUPER + F12", sh("pactl set-sink-volume @DEFAULT_AUDIO_SINK@ +5%"))
 bind("SUPER + F11", sh("pactl set-sink-volume @DEFAULT_AUDIO_SINK@ -5%"))
 bind("ALT + H", sh("~/.config/hypr/toggle-scale.sh"))
-bind("SUPER + SPACE", sh("qs ipc call islandLauncher apps"))
+bind("SUPER + SPACE", hl.dsp.global("quickshell:launcher"))
 bind("F9", sh("/home/abhinav/.local/bin/parakeet-ptt toggle"), {
     description = "Parakeet toggle recording",
 })

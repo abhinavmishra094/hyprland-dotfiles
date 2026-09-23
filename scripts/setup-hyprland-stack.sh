@@ -16,7 +16,6 @@ OFFICIAL_PACKAGES=(
   bitwarden
   blueman
   copyq
-  dunst
   gnome-keyring
   grim
   hypridle
@@ -76,7 +75,6 @@ CONFIG_DIRS=(
   swayosd
   walker
   wofi
-  dunst
   kitty
   matugen
   qt5ct

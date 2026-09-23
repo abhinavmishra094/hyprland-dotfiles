@@ -2,7 +2,6 @@
 Description=Hyprland session services
 BindsTo=graphical-session.target
 Wants=graphical-session.target
-Wants=dunst.service
 Wants=plasma-polkit-agent.service
 Wants=sunshine.service
 Wants=bitwarden.service
