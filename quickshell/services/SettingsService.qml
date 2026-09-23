@@ -31,6 +31,7 @@ Singleton {
     readonly property alias barIconSize: config.barIconSize
     readonly property alias barFontSize: config.barFontSize
     readonly property alias barMargin: config.barMargin
+    readonly property alias barBottomPadding: config.barBottomPadding
     readonly property alias islandAttached: config.islandAttached
     readonly property alias barFullWidth: config.barFullWidth
     readonly property alias barSideMargin: config.barSideMargin
@@ -437,6 +438,7 @@ Singleton {
         property int barIconSize: 22
         property int barFontSize: 14
         property int barMargin: 16
+        property int barBottomPadding: 8
 
         // A notch flush with the top edge instead of a floating capsule.
         property bool islandAttached: false

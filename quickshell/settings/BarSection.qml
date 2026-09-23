@@ -272,6 +272,15 @@ SettingsSection {
                 onMoved: value => SettingsService.set("barMargin", Math.round(value))
             }
 
+            SettingSlider {
+                label: Tr.t("Bottom padding")
+                value: SettingsService.barBottomPadding
+                from: 0
+                to: 32
+                unit: " px"
+                onMoved: value => SettingsService.set("barBottomPadding", Math.round(value))
+            }
+
             // Applies in every style, including the spanning band: its full
             // width is the screen less this margin.
             SettingSlider {
