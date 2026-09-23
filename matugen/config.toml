@@ -40,7 +40,7 @@ output_path = '~/.config/vivaldi/matugen.css'
 # Helium custom CSS
 [templates.helium]
 input_path = '~/.config/matugen/templates/helium.css'
-output_path = '~/.config/net.imput.helium/matugen.css'
+output_path = '~/.var/app/net.imput.helium/config/net.imput.helium/matugen.css'
 
 # GTK 3.0
 [templates.gtk3]

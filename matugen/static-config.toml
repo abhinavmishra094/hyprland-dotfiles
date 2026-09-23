@@ -72,7 +72,7 @@ output_path = "~/.config/vivaldi/matugen.css"
 # Helium
 [templates.helium]
 input_path = "~/.config/matugen/templates/helium-static.css"
-output_path = "~/.config/net.imput.helium/matugen.css"
+output_path = "~/.var/app/net.imput.helium/config/net.imput.helium/matugen.css"
 
 # Zed
 [templates.zed]

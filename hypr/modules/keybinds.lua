@@ -12,7 +12,7 @@ end
 
 bind("SUPER + B", sh("firefox"))
 bind("SUPER + N", sh("vivaldi"))
-bind("SUPER + SHIFT + N", sh("helium-browser"))
+bind("SUPER + SHIFT + N", sh("flatpak run net.imput.helium"))
 bind("SUPER + SHIFT + B", sh("flatpak run com.brave.Browser"))
 
 bind("SUPER + Z", sh("/home/abhinav/.local/bin/zed"))
@@ -29,6 +29,9 @@ bind("SUPER + F12", sh("pactl set-sink-volume @DEFAULT_AUDIO_SINK@ +5%"))
 bind("SUPER + F11", sh("pactl set-sink-volume @DEFAULT_AUDIO_SINK@ -5%"))
 bind("ALT + H", sh("~/.config/hypr/toggle-scale.sh"))
 bind("SUPER + SPACE", sh("wofi --show drun"))
+bind("F9", sh("/home/abhinav/.local/bin/parakeet-ptt toggle"), {
+    description = "Parakeet toggle recording",
+})
 bind("SUPER + I", sh("hyprsettings"))
 bind("SUPER + U", sh("~/.config/hypr/scripts/hyprpwcenter-launch.sh"))
 

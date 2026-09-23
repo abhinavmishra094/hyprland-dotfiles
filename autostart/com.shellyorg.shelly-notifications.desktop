@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Shelly Notifications
+Comment=Check for Shelly package updates at login
+Exec=/usr/bin/shelly-notifications
+Icon=shelly-tray
+Type=Application
+Terminal=false
+X-GNOME-Autostart-enabled=true

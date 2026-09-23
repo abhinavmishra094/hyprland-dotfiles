@@ -2,6 +2,7 @@ import "../../components"
 import "../../theme"
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 Chip {
@@ -9,6 +10,13 @@ Chip {
 
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var sinkAudio: sink ? sink.audio : null
+    property int fallbackVolume: -1
+    property bool fallbackMuted: false
+
+    function refreshVolume() {
+        volumeProcess.running = false;
+        volumeProcess.running = true;
+    }
 
     function sinkIcon() {
         if (!root.sinkAudio)
@@ -25,13 +33,14 @@ Chip {
     }
 
     function sinkText() {
-        if (!root.sinkAudio)
+        if (!root.sinkAudio && root.fallbackVolume < 0)
             return "🔈 --%";
 
-        if (root.sinkAudio.muted)
+        if ((root.sinkAudio && root.sinkAudio.muted) || (!root.sinkAudio && root.fallbackMuted))
             return "🔇 Muted";
 
-        return `${root.sinkIcon()} ${Math.round(root.sinkAudio.volume * 100)}%`;
+        const volume = root.sinkAudio ? Math.round(root.sinkAudio.volume * 100) : root.fallbackVolume;
+        return `${root.sinkIcon()} ${volume}%`;
     }
 
     flatLeft: true
@@ -40,6 +49,27 @@ Chip {
 
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSink]
+    }
+
+    Process {
+        id: volumeProcess
+
+        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const match = text.match(/Volume:\s+([0-9.]+)/);
+                root.fallbackVolume = match ? Math.round(parseFloat(match[1]) * 100) : -1;
+                root.fallbackMuted = text.includes("[MUTED]");
+            }
+        }
+    }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.refreshVolume()
     }
 
     Text {
@@ -62,15 +92,23 @@ Chip {
                 Quickshell.execDetached(["pavucontrol"]);
             else if (mouse.button === Qt.RightButton && root.sinkAudio)
                 root.sinkAudio.muted = !root.sinkAudio.muted;
+            else if (mouse.button === Qt.RightButton) {
+                Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
+                refreshTimer.restart();
+            }
         }
         onWheel: function(wheel) {
-            if (!root.sinkAudio)
-                return ;
-
-            const delta = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
-            const nextVolume = Math.max(0, Math.min(1.5, root.sinkAudio.volume + delta));
-            root.sinkAudio.volume = nextVolume;
+            const change = wheel.angleDelta.y > 0 ? "5%+" : "5%-";
+            Quickshell.execDetached(["wpctl", "set-volume", "-l", "2.0", "@DEFAULT_AUDIO_SINK@", change]);
+            refreshTimer.restart();
         }
+    }
+
+    Timer {
+        id: refreshTimer
+
+        interval: 100
+        onTriggered: root.refreshVolume()
     }
 
 }

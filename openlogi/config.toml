@@ -1,0 +1,80 @@
+schema_version = 4
+selected_device = "receiver:2db6db5181801287:slot:2"
+
+[devices."receiver:2db6db5181801287:slot:2"]
+dpi = 4800
+scroll_resolution = "low"
+
+[devices."receiver:2db6db5181801287:slot:2".identity]
+display_name = "MX Master 4"
+codename = "MX Master 4"
+kind = "mouse"
+
+[devices."camera:046d:08e5:serial:d372902f".camera_controls]
+focus_auto = 1
+exposure_auto = 1
+white_balance_auto = 1
+zoom = 100
+focus = 0
+exposure = 250
+brightness = 140
+contrast = 133
+saturation = 140
+sharpness = 122
+white_balance = 4000
+power_line_frequency = 2
+low_light_compensation = 0
+
+[app_settings]
+launch_at_login = true
+check_for_updates = true
+auto_install_updates = false
+update_prompt_seen = true
+show_in_menu_bar = true
+capture_mouse_events = true
+auto_download_assets = true
+asset_source = "automatic"
+thumbwheel_sensitivity = 14
+appearance = "system"
+app_icon = "openlogi"
+
+[devices."receiver:2db6db5181801287:slot:2".identity.model_info]
+entity_count = 4
+unit_id = [
+    0,
+    0,
+    0,
+    0,
+]
+model_ids = [
+    45122,
+    0,
+    0,
+]
+extended_model_id = 0
+
+[devices."receiver:2db6db5181801287:slot:2".identity.model_info.transports]
+usb = false
+equad = false
+btle = true
+bluetooth = false
+
+[devices."receiver:2db6db5181801287:slot:2".identity.capabilities]
+buttons = true
+pointer = true
+lighting = false
+scroll_inversion = true
+hires_wheel = true
+thumbwheel = true
+haptic_feedback = true
+haptic_panel = true
+
+[devices."camera:046d:08e5:serial:d372902f"]
+camera_profile = "video_call"
+
+[devices."receiver:2db6db5181801287:slot:2".smartshift]
+mode = "ratchet"
+auto_disengage = 8
+tunable_torque = 85
+
+[keyboard]

@@ -5,6 +5,11 @@
     frame_color = "#eb6f92"
     separator_color = "#6e6a86"
 
+    # On Wayland, follow the focused window's output instead of the X11-style
+    # numeric screen 0.  This keeps notifications on an available monitor when
+    # outputs are powered off or reconnected.
+    follow = keyboard
+
     # Geometry
     width = 300
     height = 100

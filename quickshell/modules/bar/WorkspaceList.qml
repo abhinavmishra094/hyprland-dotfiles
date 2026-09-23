@@ -14,6 +14,12 @@ Chip {
         if (!workspace || !workspace.name || workspace.name.startsWith("special:"))
             return false;
 
+        // HDMI-A-1 is a GL.iNet KVM mirror. Hyprland assigns every enabled
+        // output an empty active workspace; don't expose that placeholder in
+        // the workspace bar.
+        if (workspace.monitor && workspace.monitor.name === "HDMI-A-1")
+            return false;
+
         return workspace.active || workspace.focused || occupiedWorkspaceNames.indexOf(workspace.name) !== -1;
     }
 
