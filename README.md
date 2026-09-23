@@ -161,8 +161,7 @@ size scales both inactive dots and the active workspace pill together.
 ### Sunshine
 Sunshine's shared configuration is stored in `sunshine/apps.json` and
 `sunshine/sunshine.conf`; the supplied user service starts it with the Hyprland
-session. Local `sunshine.log.*` files and `portal_token` are runtime data and
-are intentionally not committed.
+session.
 
 ## 🔧 Customization
 
