@@ -9,6 +9,13 @@ import "../../theme"
 Item {
     id: root
 
+    readonly property var visibleItems: SystemTray.items.values.filter(item => {
+        const key = `${item.id ?? ""} ${item.title ?? ""}`.toLowerCase()
+        return !key.includes("nm-applet")
+            && !key.includes("networkmanager")
+            && !key.includes("blueman")
+    })
+
     implicitWidth: icons.implicitWidth + 12
     implicitHeight: Theme.capsuleHeight
 
@@ -20,7 +27,9 @@ Item {
         spacing: 2
 
         Repeater {
-            model: SystemTray.items
+            model: ScriptModel {
+                values: root.visibleItems
+            }
 
             Item {
                 id: entry

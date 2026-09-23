@@ -31,7 +31,10 @@ Singleton {
 
     readonly property bool wifiEnabled: root.radioOn
     readonly property bool wifiConnected: root.wifiDevice !== null && root.wifiDevice.connected
-    readonly property bool wiredConnected: root.wiredDevice !== null && root.wiredDevice.connected
+    // Quickshell may expose Docker/veth devices before the physical adapter.
+    // NetworkManager's active physical Ethernet connection is authoritative.
+    property bool wiredConnected: false
+    property string wiredName: ""
 
     readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
 
@@ -39,7 +42,7 @@ Singleton {
     // wifi, which is the order NetworkManager routes them in anyway.
     readonly property string connectionName: {
         if (root.wiredConnected)
-            return "Wired"
+            return root.wiredName || "Wired"
         if (root.wifiConnected && root.wifiDevice.networks) {
             const active = root.wifiDevice.networks.values.find(network => network.connected)
             if (active)
@@ -93,6 +96,34 @@ Singleton {
         }
     }
 
+    readonly property Process wiredQuery: Process {
+        command: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device", "status"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const connected = text.split("\n").find(line => {
+                    const fields = line.split(":")
+                    return fields[0] === "ethernet" && fields[1] === "connected"
+                })
+                if (!connected) {
+                    root.wiredConnected = false
+                    root.wiredName = ""
+                    return
+                }
+                const fields = connected.split(":")
+                root.wiredConnected = true
+                root.wiredName = fields.slice(2).join(":") || "Wired"
+            }
+        }
+    }
+
+    readonly property Timer wiredPoll: Timer {
+        interval: 5000
+        repeat: true
+        running: true
+        onTriggered: if (!root.wiredQuery.running) root.wiredQuery.running = true
+    }
+
     readonly property Process radioToggle: Process {
         onExited: {
             root.radioQuery.running = true
@@ -116,6 +147,7 @@ Singleton {
 
     function refresh(): void {
         root.radioQuery.running = true
+        root.wiredQuery.running = true
     }
 
     function toggleWifi(): void {
