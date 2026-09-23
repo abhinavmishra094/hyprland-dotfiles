@@ -42,8 +42,10 @@ RowLayout {
             required property var modelData
             readonly property bool isArmed: root.armed === button.modelData.id
 
-            Layout.preferredWidth: button.isArmed ? label.implicitWidth + 34 : 32
-            Layout.preferredHeight: 28
+            Layout.preferredWidth: button.isArmed
+                ? label.implicitWidth + Theme.barIconSize + 20
+                : Math.max(32, Theme.barIconSize + 12)
+            Layout.preferredHeight: Math.max(28, Theme.barIconSize + 10)
             radius: Theme.radiusSmall
 
             color: {
@@ -67,7 +69,7 @@ RowLayout {
                 Text {
                     text: button.modelData.icon
                     font.family: Theme.fontMono
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.barIconSize
                     color: {
                         if (button.isArmed)
                             return Theme.accentText
@@ -80,7 +82,7 @@ RowLayout {
                     visible: button.isArmed
                     text: button.modelData.label
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.barFontSize
                     font.weight: Font.DemiBold
                     color: Theme.accentText
                 }

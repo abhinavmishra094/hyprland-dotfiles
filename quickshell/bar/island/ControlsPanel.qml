@@ -85,7 +85,7 @@ ColumnLayout {
                 required property var modelData
 
                 icon: modelData.icon
-                iconSize: 14
+                iconSize: Theme.barIconSize
                 onClicked: {
                     if (modelData.panel === "")
                         root.settingsRequested()

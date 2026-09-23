@@ -22,8 +22,8 @@ Rectangle {
 
     signal clicked()
 
-    implicitWidth: 32
-    implicitHeight: 28
+    implicitWidth: Math.max(32, root.iconSize + 12)
+    implicitHeight: Math.max(28, root.iconSize + 10)
     radius: Theme.radiusSmall
 
     color: root.active ? Theme.accent

@@ -425,7 +425,7 @@ Singleton {
         root.rows * Theme.centreCellHeight + (root.rows - 1) * Theme.centreGutter
 
     // Button row along the top, and the gap below it.
-    readonly property int rowHeight: 28
+    readonly property int rowHeight: Math.max(28, Theme.barIconSize + 10)
     readonly property int rowGap: 14
 
     readonly property int panelWidth: root.boardWidth + 2 * Theme.panelPadding
