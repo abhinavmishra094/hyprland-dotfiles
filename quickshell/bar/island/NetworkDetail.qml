@@ -47,7 +47,7 @@ ColumnLayout {
             spacing: 1
 
             Text {
-                text: "Wi-Fi"
+                text: "Network"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeMedium
                 font.weight: Font.DemiBold
