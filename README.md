@@ -27,7 +27,8 @@ A comprehensive Hyprland configuration featuring a modular setup with multiple a
 - **Quickshell** - Custom QML status bar with:
   - Hyprland workspaces
   - Window title
-  - System tray
+  - StatusNotifier system tray for application icons; network and Bluetooth
+    controls are provided by the bar's own capsules to avoid duplicate applets
   - Clock with calendar
   - PulseAudio (volume control)
   - Microphone control
@@ -76,44 +77,29 @@ A comprehensive Hyprland configuration featuring a modular setup with multiple a
 
 ## ⚙️ Installation
 
-### Prerequisites
-
-Install required packages:
-
-```bash
-# Arch Linux (using yay)
-yay -S hyprland hyprpaper hyprlock hypridle quickshell rofi-wayland wofi dunst kitty
-
-# Additional dependencies
-yay -S wl-clipboard swww wlsunset waypaper copyq
-
-# Optional but recommended
-yay -S polkit-kde-agent gnome-keyring blueman network-manager-applet
-```
-
-### Clone and Setup
+On Arch Linux (or an Arch-based distribution), clone this repository and run
+the installer as your regular user:
 
 ```bash
-# Backup existing configs
-mv ~/.config/hypr ~/.config/hypr.bak
-mv ~/.config/quickshell ~/.config/quickshell.bak
-mv ~/.config/rofi ~/.config/rofi.bak
-mv ~/.config/wofi ~/.config/wofi.bak
-mv ~/.config/dunst ~/.config/dunst.bak
-mv ~/.config/kitty ~/.config/kitty.bak
-
-# Clone repository
-cd ~/.config
-git clone https://github.com/abhinavmishra094/hyprland-dotfiles.git temp
-
-# Copy configs
-cp -r temp/hypr temp/quickshell temp/rofi temp/wofi temp/dunst temp/kitty .
-
-# Clean up
-rm -rf temp
+git clone https://github.com/abhinavmishra094/hyprland-dotfiles.git
+cd hyprland-dotfiles
+./scripts/setup-hyprland-stack.sh
 ```
 
-Or manually copy individual directories as needed.
+The script lists its official and AUR package sets and asks before proceeding. It updates the
+system with `pacman -Syu`, installs the Hyprland/Quickshell stack and its audio,
+network, portal, capture, font and theme dependencies, then installs AUR
+packages. If neither `yay` nor `paru` is available, it bootstraps `yay` from
+the official AUR Git repository. AUR build prompts remain interactive; review
+build files before accepting them.
+
+Existing files selected by the installer are moved into a timestamped backup
+under `~/.config-backups/`. NetworkManager and Bluetooth are enabled only after
+a separate prompt (decline if another service manages either one). The script
+does not install a display manager or change your boot target; start Hyprland
+from your existing login manager or a TTY after installation. Reboot or log
+out and back in to activate the session services. GPU drivers remain
+hardware-specific and are not changed by the installer.
 
 ## ⌨️ Key Bindings
 

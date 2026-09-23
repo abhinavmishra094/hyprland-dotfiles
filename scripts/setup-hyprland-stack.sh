@@ -9,54 +9,96 @@ SOURCE_CONFIG_ROOT="${SOURCE_CONFIG_ROOT:-$REPO_ROOT}"
 TARGET_CONFIG_ROOT="${TARGET_CONFIG_ROOT:-$HOME/.config}"
 BACKUP_ROOT="${BACKUP_ROOT:-$HOME/.config-backups/hyprland-setup-$(date +%Y%m%d-%H%M%S)}"
 STAGING_ROOT=""
+AUR_BUILD_ROOT=""
 
 OFFICIAL_PACKAGES=(
   awww
+  adwaita-icon-theme
   base-devel
+  bluez
+  bluez-utils
   bitwarden
   blueman
+  cava
   copyq
+  curl
+  dunst
+  ffmpeg
+  fastfetch
+  flatpak
+  gtk3
+  gtk4
   gnome-keyring
   grim
+  hyprcursor
   hypridle
   hyprland
+  hyprland-qt-support
   hyprlock
+  hyprlauncher
+  hyprpwcenter
   hyprpicker
+  imagemagick
+  imv
   jq
+  kate
   kitty
+  krusader
   libnotify
+  mako
   matugen
+  networkmanager
   network-manager-applet
   noto-fonts-emoji
   nwg-look
+  otf-font-awesome
   openrgb
+  papirus-icon-theme
+  pavucontrol
+  pipewire-audio
+  pipewire-pulse
+  playerctl
   polkit-kde-agent
+  python
+  python-pillow
   qt5-wayland
   qt5ct
   qt6-wayland
   qt6ct
   quickshell
   rofi
+  satty
   signal-desktop
   slurp
-  sunshine
+  swaync
+  swaylock
+  swayosd
+  tesseract
+  thunar
   ttf-cascadia-code-nerd
-  ttf-font-awesome
   ttf-jetbrains-mono-nerd
-  waypaper
+  upower
+  wayland-protocols
   wayvnc
+  wireplumber
   wl-clipboard
+  wl-clip-persist
   wlsunset
   wofi
   xdg-desktop-portal
+  xdg-desktop-portal-gtk
   xdg-desktop-portal-hyprland
+  xdg-user-dirs
+  xdg-utils
+  xorg-xwayland
 )
 
 AUR_PACKAGES=(
   ferdium-bin
   grimblast-git
-  hyprlauncher
-  hyprpwcenter
+  sunshine
+  waypaper
+  wlogout
 )
 
 CONFIG_DIRS=(
@@ -66,6 +108,7 @@ CONFIG_DIRS=(
   gtk-3.0
   gtk-4.0
   hypr
+  dunst
   mako
   quickshell
   rofi
@@ -92,7 +135,6 @@ CONFIG_FILES=(
   autostart/ferdium.desktop
   autostart/OpenRGB.desktop
   kdeglobals
-  systemd/user/bitwarden.service
   systemd/user/hyprland-session.target
   systemd/user/quickshell.service
   systemd/user/sunshine.service
@@ -110,6 +152,9 @@ warn() {
 cleanup() {
   if [[ -n "$STAGING_ROOT" && -d "$STAGING_ROOT" ]]; then
     rm -rf "$STAGING_ROOT"
+  fi
+  if [[ -n "$AUR_BUILD_ROOT" && -d "$AUR_BUILD_ROOT" ]]; then
+    rm -rf "$AUR_BUILD_ROOT"
   fi
 }
 
@@ -198,24 +243,66 @@ install_packages() {
 
   require_cmd pacman
   require_cmd sudo
+  require_cmd git
+  require_cmd makepkg
 
-  log "Installing official packages with pacman"
-  sudo pacman -S --needed --noconfirm "${OFFICIAL_PACKAGES[@]}"
+  log "Installing/updating official Arch packages"
+  sudo pacman -Syu --needed "${OFFICIAL_PACKAGES[@]}"
 
-  if aur_helper="$(detect_aur_helper)"; then
-    log "Installing AUR packages with $aur_helper"
-    "$aur_helper" -S --needed --noconfirm "${AUR_PACKAGES[@]}"
-  else
-    warn "No AUR helper found. Install these manually if you need them: ${AUR_PACKAGES[*]}"
+  if ! aur_helper="$(detect_aur_helper)"; then
+    log "No AUR helper found; bootstrapping yay from the official AUR Git repository"
+    AUR_BUILD_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/hyprland-setup-yay.XXXXXXXX")"
+    git clone --depth=1 https://aur.archlinux.org/yay.git "$AUR_BUILD_ROOT/yay"
+    (cd "$AUR_BUILD_ROOT/yay" && makepkg -si)
+    aur_helper="$(detect_aur_helper)" || {
+      warn "yay was not installed; skipping AUR packages: ${AUR_PACKAGES[*]}"
+      return 0
+    }
   fi
+
+  log "Installing AUR packages with $aur_helper; review each PKGBUILD prompt"
+  "$aur_helper" -S --needed "${AUR_PACKAGES[@]}"
+}
+
+confirm() {
+  local answer
+  read -r -p "$1 [y/N] " answer || return 1
+  [[ "$answer" =~ ^([yY]|[yY][eE][sS])$ ]]
+}
+
+require_arch() {
+  [[ -r /etc/os-release ]] || {
+    printf '[%s] error: cannot identify the operating system\n' "$SCRIPT_NAME" >&2
+    exit 1
+  }
+  # shellcheck disable=SC1091
+  . /etc/os-release
+  [[ "${ID:-}" == arch || " ${ID_LIKE:-} " == *" arch "* ]] || {
+    printf '[%s] error: this installer supports Arch Linux and Arch-based systems only\n' "$SCRIPT_NAME" >&2
+    exit 1
+  }
+  (( EUID != 0 )) || {
+    printf '[%s] error: run as your regular user, not with sudo\n' "$SCRIPT_NAME" >&2
+    exit 1
+  }
 }
 
 setup_systemd_user() {
   log "Reloading user systemd units"
   systemctl --user daemon-reload
 
-  log "Enabling gnome-keyring-daemon.socket and hypridle.service"
-  systemctl --user enable gnome-keyring-daemon.socket hypridle.service >/dev/null
+  log "Enabling Quickshell, keyring and idle services"
+  systemctl --user enable gnome-keyring-daemon.socket hypridle.service quickshell.service >/dev/null
+}
+
+setup_system_services() {
+  if ! confirm "Enable NetworkManager and Bluetooth at boot? Decline if you use other services for these."; then
+    warn "Left system network and Bluetooth services unchanged"
+    return 0
+  fi
+
+  log "Enabling NetworkManager and Bluetooth"
+  sudo systemctl enable --now NetworkManager.service bluetooth.service
 }
 
 setup_flatpak_theming() {
@@ -245,9 +332,25 @@ apply_initial_theme() {
 main() {
   local dir file
 
+  require_arch
   require_cmd cp
   require_cmd mv
   require_cmd realpath
+  require_cmd pacman
+
+  if pacman -Si steam >/dev/null 2>&1; then
+    OFFICIAL_PACKAGES+=(steam)
+  else
+    warn "Steam was skipped because the multilib repository is not enabled"
+  fi
+
+  log "Official packages: ${OFFICIAL_PACKAGES[*]}"
+  log "AUR packages: ${AUR_PACKAGES[*]}"
+  log "Existing selected configs will be moved to: $BACKUP_ROOT"
+  confirm "Proceed with a full system update, package installation and config setup?" || {
+    log "Cancelled; no changes made"
+    exit 0
+  }
 
   stage_sources_if_needed
   install_packages
@@ -264,6 +367,7 @@ main() {
   done
 
   setup_systemd_user
+  setup_system_services
   setup_flatpak_theming
   apply_initial_theme
 

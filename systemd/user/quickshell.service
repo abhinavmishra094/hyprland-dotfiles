@@ -6,7 +6,7 @@ After=graphical-session.target
 Requisite=graphical-session.target
 
 [Service]
-ExecStart=/usr/bin/quickshell --path /home/abhinav/.config/quickshell
+ExecStart=/usr/bin/quickshell --path %h/.config/quickshell
 Restart=on-failure
 RestartSec=1
 

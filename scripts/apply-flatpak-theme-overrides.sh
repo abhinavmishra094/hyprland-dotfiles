@@ -20,21 +20,22 @@ main() {
 
   log "Applying user Flatpak theme overrides for GTK and cross-version Qt"
   flatpak override --user \
-    --unset-env=QT_QPA_PLATFORMTHEME \
+    --filesystem=xdg-config/gtk-2.0:ro \
     --filesystem=xdg-config/gtk-3.0:ro \
     --filesystem=xdg-config/gtk-4.0:ro \
     --filesystem=xdg-config/qt5ct:ro \
     --filesystem=xdg-config/qt6ct:ro \
     --filesystem=xdg-config/kdeglobals:ro \
+    --filesystem="$HOME/.gtkrc-2.0.mine:ro" \
     --filesystem=~/.themes:ro \
     --filesystem=~/.icons:ro \
     --filesystem=xdg-data/themes:ro \
     --filesystem=xdg-data/icons:ro \
-    --env=GTK_APPLICATION_PREFER_DARK_THEME=1 \
     --env=GTK_USE_PORTAL=1 \
     --env=XDG_CURRENT_DESKTOP=Hyprland \
     --env=XDG_SESSION_DESKTOP=Hyprland \
-    --env=QT_QPA_PLATFORMTHEME=gtk3 \
+    --env=QT_QPA_PLATFORMTHEME=qt6ct \
+    --unset-env=GTK_APPLICATION_PREFER_DARK_THEME \
     --unset-env=GTK_THEME \
     --unset-env=QT_STYLE_OVERRIDE
 

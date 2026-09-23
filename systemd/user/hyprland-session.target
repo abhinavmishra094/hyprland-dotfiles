@@ -4,7 +4,6 @@ BindsTo=graphical-session.target
 Wants=graphical-session.target
 Wants=plasma-polkit-agent.service
 Wants=sunshine.service
-Wants=bitwarden.service
 Wants=app-blueman@autostart.service
 Wants=app-com.github.hluk.copyq@autostart.service
 Wants=app-ferdium@autostart.service

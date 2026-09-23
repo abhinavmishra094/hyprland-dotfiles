@@ -64,9 +64,16 @@ Item {
                 QsMenuAnchor {
                 id: menuAnchor
                 menu: entry.modelData.menu
-                anchor.item: entry
-                anchor.edges: Edges.Bottom
-                anchor.gravity: Edges.Bottom
+                anchor.item: root
+                // Qt's platform menu draws its content slightly left of the
+                // anchor; offset it so the visible menu begins at the icon's
+                // midpoint and leaves a gap below the tray capsule.
+                anchor.rect.x: entry.mapToItem(root, entry.width / 2, 0).x + 8
+                anchor.rect.y: root.height + 8
+                anchor.rect.width: 1
+                anchor.rect.height: 1
+                anchor.edges: Edges.Top | Edges.Left
+                anchor.gravity: Edges.Right | Edges.Bottom
             }
 
                 MouseArea {
