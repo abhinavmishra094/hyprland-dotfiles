@@ -149,8 +149,9 @@ Singleton {
     // Used while `barLeft`/`barRight` are null. `workspaces` is the strip and
     // `split` starts a new capsule; neither is a module.
     readonly property var barDefaults: ({
-        left: ["workspaces"],
-        right: ["notifications", "network", "bluetooth", "volume", "battery"]
+        left: ["workspaces", "split", "overview", "split", "launcher", "capture"],
+        right: ["notifications", "network", "bluetooth", "volume", "battery",
+                "split", "stats", "pet"]
     })
 
     // An entry is a bare id, or `{ id, shape, figure, when }` when the piece
@@ -661,7 +662,7 @@ Singleton {
         //
         // An empty dock is not drawn, so enabling it by default costs
         // nothing on a fresh install.
-        property bool dockEnabled: true
+        property bool dockEnabled: false
 
         // Pinned desktop entry ids, in order. Name, icon and command are
         // read from the entry.
