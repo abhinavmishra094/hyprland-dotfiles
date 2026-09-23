@@ -52,6 +52,22 @@ Rectangle {
     border.color: Theme.islandBorder
     border.width: root.chromeless ? 0 : 1
 
+    function scrollWorkspace(delta: real): void {
+        if (delta === 0)
+            return
+        const current = Math.max(1, Math.min(HyprlandService.maximum, root.activeId))
+        const next = delta > 0
+            ? (current === 1 ? HyprlandService.maximum : current - 1)
+            : (current === HyprlandService.maximum ? 1 : current + 1)
+        HyprlandService.focus(next)
+    }
+
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => root.scrollWorkspace(
+            event.angleDelta.y !== 0 ? event.angleDelta.y : event.pixelDelta.y)
+    }
+
     RowLayout {
         id: layout
         anchors.centerIn: parent
