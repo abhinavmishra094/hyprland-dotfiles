@@ -36,7 +36,6 @@ Item {
     readonly property var components: ({
         toggles: togglesBlock,
         volume: volumeBlock,
-        brightness: brightnessBlock,
         appearance: appearanceBlock,
         media: mediaBlock,
         weather: weatherBlock,
@@ -82,24 +81,6 @@ Item {
                 dimmed: AudioService.muted
                 onMoved: value => AudioService.setVolume(value)
                 onIconClicked: AudioService.toggleMute()
-            }
-        }
-    }
-
-    Component {
-        id: brightnessBlock
-        Item {
-            Component.onCompleted: BrightnessService.refresh()
-
-            SliderRow {
-                anchors.centerIn: parent
-                width: parent.width
-                height: Math.min(parent.height, 48)
-                icon: BrightnessService.icon
-                value: BrightnessService.percent
-                from: 1
-                available: BrightnessService.available
-                onMoved: value => BrightnessService.setPercent(value)
             }
         }
     }

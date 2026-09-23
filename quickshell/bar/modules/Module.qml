@@ -32,7 +32,6 @@ Item {
         claude: claudeModule,
         battery: batteryModule,
         volume: volumeModule,
-        brightness: brightnessModule,
         network: networkModule,
         bluetooth: bluetoothModule,
         weather: weatherModule,
@@ -63,7 +62,6 @@ Item {
     Component { id: claudeModule;  ClaudeModule { compact: root.compact } }
     Component { id: batteryModule; BatteryModule { compact: root.compact } }
     Component { id: volumeModule;     VolumeModule { compact: root.compact } }
-    Component { id: brightnessModule; BrightnessModule { compact: root.compact } }
     Component { id: networkModule;    NetworkModule {} }
     Component { id: bluetoothModule;  BluetoothModule {} }
     Component { id: weatherModule;    WeatherModule {} }
