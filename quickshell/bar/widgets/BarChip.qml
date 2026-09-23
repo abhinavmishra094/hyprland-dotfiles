@@ -63,7 +63,9 @@ Item {
     // Hidden when the machine lacks the module, or when it is set to show only
     // while running and is not; the Row closes up.
     visible: ModuleService.shows(root.moduleId, root.ownWhen)
-    implicitWidth: root.button ? Theme.capsuleHeight : face.implicitWidth
+    implicitWidth: root.moduleId === "tray"
+        ? (tray.item ? tray.item.implicitWidth : 0)
+        : (root.button ? Theme.capsuleHeight : face.implicitWidth)
     implicitHeight: Theme.capsuleHeight
     width: root.implicitWidth
     height: root.implicitHeight
@@ -93,17 +95,26 @@ Item {
     ChipFace {
         id: face
 
-        visible: !root.button
+        visible: !root.button && root.moduleId !== "tray"
         moduleId: root.button || !ModuleService.shows(root.moduleId, root.ownWhen) ? "" : root.moduleId
         shape: ModuleService.shapeOf(root.moduleId, root.ownShape)
         alone: root.alone
         reveal: root.reveal
     }
 
+    Loader {
+        id: tray
+
+        anchors.fill: parent
+        active: root.moduleId === "tray"
+        sourceComponent: TrayModule {}
+    }
+
     MouseArea {
         id: mouse
 
         anchors.fill: parent
+        enabled: root.moduleId !== "tray"
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {

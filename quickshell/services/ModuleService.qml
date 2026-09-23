@@ -43,6 +43,7 @@ Singleton {
         { id: "claude",        name: "Claude",        bar: true,  width: 356, height: 150 },
         { id: "battery",       name: "Battery",       bar: true,  width: 320, height: 132 },
         { id: "volume",        name: "Volume",        bar: true,  width: 340, height: 116 },
+        { id: "tray",          name: "System tray",   bar: true,  desk: false, width: 0, height: 0 },
         { id: "network",       name: "Network",       bar: true,  width: 356, height: 132 },
         { id: "bluetooth",     name: "Bluetooth",     bar: true,  width: 356, height: 132 },
         { id: "notifications", name: "Notifications", bar: true,  desk: false, width: 380, height: 340 },
@@ -401,6 +402,7 @@ Singleton {
         case "timer":
         case "workspaces":
         case "notifications":
+        case "tray":
             return true
         case "media":
             return MediaService.available

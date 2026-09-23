@@ -150,7 +150,7 @@ Singleton {
     // `split` starts a new capsule; neither is a module.
     readonly property var barDefaults: ({
         left: ["workspaces", "split", "overview", "split", "launcher", "capture"],
-        right: ["notifications", "network", "bluetooth", "volume", "battery",
+        right: ["notifications", "network", "bluetooth", "volume", "battery", "tray",
                 "split", "stats", "pet"]
     })
 
