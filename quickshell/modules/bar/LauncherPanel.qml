@@ -60,9 +60,13 @@ Item {
     }
 
     function show() {
+        showMode("");
+    }
+
+    function showMode(prefix) {
         open = true;
-        query = "";
-        searchField.text = "";
+        query = prefix;
+        searchField.text = prefix;
         selectedIndex = 0;
         appIndex.running = true;
         windowIndex.running = true;
@@ -103,6 +107,18 @@ Item {
 
     width: 0
     height: 0
+
+    IpcHandler {
+        target: "islandLauncher"
+
+        function apps(): void {
+            root.showMode("");
+        }
+
+        function windows(): void {
+            root.showMode("@");
+        }
+    }
 
     Process {
         id: appIndex

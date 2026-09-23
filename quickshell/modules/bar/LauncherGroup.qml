@@ -16,6 +16,10 @@ Chip {
         panelWindow: root.panelWindow
     }
 
+    function showMode(prefix) {
+        launcher.showMode(prefix);
+    }
+
     RowLayout {
         id: actions
 
@@ -55,7 +59,7 @@ Chip {
                         if (parent.modelData.action === "launcher")
                             launcher.toggle();
                         else
-                            Quickshell.execDetached(["rofi", "-show", "window"]);
+                            launcher.showMode("@");
                     }
                 }
             }
