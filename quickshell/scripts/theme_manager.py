@@ -443,15 +443,25 @@ def get_current_wallpaper():
 
 
 def list_wallpapers():
-    if not os.path.isdir(WALLPAPERS_DIR):
-        return []
     entries = []
-    for name in sorted(os.listdir(WALLPAPERS_DIR)):
-        if name.startswith("."):
+    seen = set()
+    # Impasto's managed directory remains first.  Also discover the standard
+    # user Pictures directory so an existing wallpaper collection works before
+    # anything has been imported into ~/.local/share/wallpapers.
+    directories = (WALLPAPERS_DIR, os.path.expanduser("~/Pictures"))
+    for directory in directories:
+        if not os.path.isdir(directory):
             continue
-        path = os.path.join(WALLPAPERS_DIR, name)
-        if os.path.isfile(path) and name.lower().endswith(IMAGE_EXTENSIONS):
-            entries.append({"name": pretty_name(name), "path": path})
+        for name in sorted(os.listdir(directory)):
+            if name.startswith("."):
+                continue
+            path = os.path.join(directory, name)
+            real_path = os.path.realpath(path)
+            if (os.path.isfile(path)
+                    and name.lower().endswith(IMAGE_EXTENSIONS)
+                    and real_path not in seen):
+                entries.append({"name": pretty_name(name), "path": path})
+                seen.add(real_path)
     return entries
 
 

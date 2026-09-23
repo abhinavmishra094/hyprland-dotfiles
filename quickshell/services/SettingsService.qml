@@ -426,7 +426,7 @@ Singleton {
     component Store: JsonAdapter {
         property string clockFormat: "HH:mm"
         property bool clockShowsDate: false
-        property bool clockShowsSeconds: false
+        property bool clockShowsSeconds: true
 
         // Capsule height and distance from the top edge. Every other bar
         // metric derives from `barHeight`.
