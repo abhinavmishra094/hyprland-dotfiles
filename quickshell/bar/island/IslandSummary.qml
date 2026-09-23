@@ -119,7 +119,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: WeatherService.glyph
                     font.family: Theme.fontMono
-                    font.pixelSize: 20
+                    font.pixelSize: Theme.barIconSize
                     color: Theme.text
                 }
 
@@ -127,7 +127,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: `${WeatherService.temperature}°`
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeMedium
+                    font.pixelSize: Theme.barFontSize
                     font.weight: Font.DemiBold
                     color: Theme.text
                 }
@@ -167,7 +167,7 @@ Item {
                     visible: !art.visible
                     text: "󰎇"
                     font.family: Theme.fontMono
-                    font.pixelSize: 17
+                    font.pixelSize: Theme.barIconSize
                     color: Theme.indicator
                 }
             }
@@ -181,7 +181,7 @@ Item {
                     text: MediaService.title || MediaService.identity
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.barFontSize
                     font.weight: Font.DemiBold
                     color: Theme.text
                 }
@@ -191,7 +191,7 @@ Item {
                     text: MediaService.artist
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.barFontSize
                     color: Theme.textMuted
                 }
             }
@@ -223,7 +223,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.glyph
                         font.family: Theme.fontMono
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.barIconSize
                         color: modelData.tint
                     }
 
@@ -231,7 +231,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
+                        font.pixelSize: Theme.barFontSize
                         color: Theme.textMuted
                     }
                 }

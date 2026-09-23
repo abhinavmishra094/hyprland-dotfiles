@@ -142,7 +142,7 @@ Item {
             Text {
                 text: RecorderService.display
                 font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeSmall
+                font.pixelSize: Theme.barFontSize
                 font.weight: Font.DemiBold
                 color: Theme.text
             }
@@ -153,8 +153,8 @@ Item {
             id: timerMark
 
             RingIndicator {
-                width: 16
-                height: 16
+                width: Theme.barIconSize
+                height: Theme.barIconSize
                 thickness: 2
                 progress: TimerService.progress
                 trackColor: Theme.indicatorDim
@@ -168,7 +168,7 @@ Item {
             Text {
                 text: TimerService.display
                 font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeSmall
+                font.pixelSize: Theme.barFontSize
                 font.weight: Font.DemiBold
                 color: TimerService.paused ? Theme.textMuted : Theme.text
             }
@@ -182,8 +182,8 @@ Item {
             id: mediaMark
 
             ClippingRectangle {
-                width: 20
-                height: 20
+                width: Theme.barIconSize
+                height: Theme.barIconSize
                 radius: width * Theme.pictureCorner
                 color: Theme.islandSurfaceHover
 
@@ -206,7 +206,7 @@ Item {
                     visible: !art.visible
                     text: "󰎇"
                     font.family: Theme.fontMono
-                    font.pixelSize: 11
+                    font.pixelSize: Math.max(9, Math.round(Theme.barIconSize * 0.55))
                     color: Theme.indicator
                 }
             }
@@ -216,7 +216,7 @@ Item {
             id: mediaFigure
 
             Spectrum {
-                height: 14
+                height: Math.max(12, Math.round(Theme.barIconSize * 0.65))
                 barWidth: 2
                 minimum: 2
                 active: MediaService.playing
