@@ -12,15 +12,17 @@
 """Wallpaper and palette backend for the Quickshell shell.
 
 Sets the wallpaper, extracts a palette from it, and writes that palette into
-the other themed programs: kitty, btop, cava, yazi, neovim, imv, GTK, Qt and
-KDE, the Papirus folder icons, Vesktop, Spotify, VSCodium and Zen. Generated
-files live in the XDG state directory unless a program only reads its theme
-from its own config directory.
+the other themed programs: Kitty, Ghostty, Alacritty, Zed, btop, cava, yazi,
+neovim, imv, GTK2/3/4, Qt5/6, KDE, Hyprland and Flatpak apps, the Papirus
+folder icons, Electron system colour-scheme consumers, Vesktop, Spotify,
+VSCodium and Zen. Generated files live in the XDG state directory unless a
+program only reads its theme from its own config directory.
 """
 
 import colorsys
 import configparser
 import glob
+from io import StringIO
 import json
 import os
 import re
@@ -43,6 +45,11 @@ STATE_FILE = os.path.join(STATE_DIR, "state.json")
 TERMINAL_PALETTE_FILE = os.path.join(STATE_DIR, "kitty-palette.conf")
 # Separate from the palette fragment, which is rewritten whole on every push.
 TERMINAL_FONT_FILE = os.path.join(STATE_DIR, "kitty-font.conf")
+GHOSTTY_THEME_FILE = os.path.join(XDG_CONFIG_HOME, "ghostty", "themes", "Matugen")
+ALACRITTY_COLORS_FILE = os.path.join(XDG_CONFIG_HOME, "alacritty", "colors.toml")
+ZED_THEME_FILE = os.path.join(XDG_CONFIG_HOME, "zed", "themes", "matugen.json")
+ZED_STATIC_THEME_FILE = os.path.join(XDG_CONFIG_HOME, "zed", "themes",
+                                     "matugen-static.json")
 
 # kitty appends `-<pid>` to `listen_on`, so this globs every running
 # instance. Reaching none is fine: new terminals read the fragment anyway.
@@ -86,9 +93,11 @@ DYNAMIC_COLORS_FILE = os.path.join(STATE_DIR, "dynamic-colors.json")
 BTOP_DIR = os.path.join(XDG_CONFIG_HOME, "btop")
 BTOP_THEME_FILE = os.path.join(BTOP_DIR, "themes", "impasto.theme")
 
-# GTK reads gtk.css only from its own config directory.
+# GTK reads its theme overrides only from its own config directory.
+GTK2_DIR = os.path.join(XDG_CONFIG_HOME, "gtk-2.0")
 GTK3_DIR = os.path.join(XDG_CONFIG_HOME, "gtk-3.0")
 GTK4_DIR = os.path.join(XDG_CONFIG_HOME, "gtk-4.0")
+GTK2_RC_FILE = os.path.expanduser("~/.gtkrc-2.0.mine")
 GTK3_CSS_FILE = os.path.join(GTK3_DIR, "gtk.css")
 GTK4_CSS_FILE = os.path.join(GTK4_DIR, "gtk.css")
 
@@ -248,10 +257,11 @@ VSCODIUM_ANSI = {
     "color14": "ansiBrightCyan", "color15": "ansiBrightWhite",
 }
 
-# Qt applications take their QPalette from the platform theme, here qt6ct
-# (QT_QPA_PLATFORMTHEME=qt6ct in env.lua). qt6ct refers to its colour scheme
-# by absolute path, so both files are generated rather than shipped in the
-# repository; changes made in the qt6ct GUI are overwritten on the next push.
+# Qt applications take their QPalette from the matching qt5ct/qt6ct platform
+# theme. Both generations are written because applications may use either.
+QT5CT_DIR = os.path.join(XDG_CONFIG_HOME, "qt5ct")
+QT5CT_CONFIG_FILE = os.path.join(QT5CT_DIR, "qt5ct.conf")
+QT5CT_COLORS_FILE = os.path.join(QT5CT_DIR, "colors", "impasto.conf")
 QT6CT_DIR = os.path.join(XDG_CONFIG_HOME, "qt6ct")
 QT6CT_CONFIG_FILE = os.path.join(QT6CT_DIR, "qt6ct.conf")
 QT6CT_COLORS_FILE = os.path.join(QT6CT_DIR, "colors", "impasto.conf")
@@ -286,6 +296,9 @@ QT_DISABLED = 0.55
 # KDE applications ignore the QPalette and read colours through KColorScheme,
 # i.e. kdeglobals. Without it they stay in Breeze's light grey.
 KDEGLOBALS_FILE = os.path.join(XDG_CONFIG_HOME, "kdeglobals")
+
+# Read by the Hyprland Lua configuration on reload.
+HYPR_COLORS_FILE = os.path.join(XDG_CONFIG_HOME, "hypr", "colors_matugen.conf")
 
 # KColorScheme colour sets. Window and View are the ground; Button, Tooltip
 # and Header are raised. Complementary (the inverse set) gets the ground too.
@@ -571,6 +584,8 @@ def build_terminal_palette(colors):
     ]
     background = terminal_background(colors)
     lines.append(f"background {background}")
+    lines.append(f"foreground {colors['text']}")
+    lines.append(f"cursor {lift(colors['accent'], MIN_CONTRAST, background)}")
 
     # ANSI 0 is the background itself. It is only ever used as a fill (text in
     # kitty's default #4c4c4c is unreadable on this ground anyway), and at the
@@ -615,6 +630,86 @@ def push_terminal_palette(colors):
             # A stale socket from a closed terminal is normal; keep going.
             sys.stderr.write(f"{os.path.basename(socket_path)}: "
                              f"{result.stderr.strip()}\n")
+
+
+def terminal_colors(colors):
+    """Shared sixteen-colour terminal palette for every terminal frontend."""
+    background = terminal_background(colors)
+    normal_by_slot = {slot: lift(colors[key], MIN_CONTRAST, background)
+                      for slot, key in TERMINAL_NORMAL}
+    bright_by_slot = {slot: brighten(colors[key], background)
+                      for slot, key in TERMINAL_BRIGHT}
+    normal = [background] + [normal_by_slot.get(f"color{index}",
+        lift(colors["accentHover"], MIN_CONTRAST, background)) for index in range(1, 8)]
+    bright = [mix(colors["textMuted"], background, TERMINAL_DIM)] + [
+        bright_by_slot.get(f"color{index}", brighten(colors["accentHover"], background))
+        for index in range(9, 16)]
+    return background, colors["text"], normal, bright
+
+
+def write_terminal_themes(colors):
+    """Write palettes for installed terminals that already include these files."""
+    background, foreground, normal, bright = terminal_colors(colors)
+    accent = lift(colors["accent"], MIN_CONTRAST, background)
+
+    ghostty = ["# GENERATED by scripts/theme_manager.py on every palette change."]
+    for index, value in enumerate(normal + bright):
+        ghostty.append(f"palette = {index}={value}")
+    ghostty += [f"background = {background}", f"foreground = {foreground}",
+                f"cursor-color = {accent}", f"cursor-text = {background}",
+                f"selection-background = {accent}",
+                f"selection-foreground = {background}"]
+
+    names = ("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white")
+    alacritty = ["# GENERATED by scripts/theme_manager.py on every palette change.",
+                 "", "[colors.primary]", f'background = "{background}"',
+                 f'foreground = "{foreground}"', "", "[colors.cursor]",
+                 f'text = "{background}"', f'cursor = "{accent}"', "",
+                 "[colors.selection]", f'text = "{background}"',
+                 f'background = "{accent}"', "", "[colors.normal]"]
+    alacritty += [f'{name} = "{value}"' for name, value in zip(names, normal)]
+    alacritty += ["", "[colors.bright]"]
+    alacritty += [f'{name} = "{value}"' for name, value in zip(names, bright)]
+
+    # Kitty includes this file on every new process; the state fragment is
+    # separately sent to already-running instances over their sockets.
+    outputs = [(GHOSTTY_THEME_FILE, "\n".join(ghostty) + "\n"),
+               (ALACRITTY_COLORS_FILE, "\n".join(alacritty) + "\n"),
+               (os.path.join(XDG_CONFIG_HOME, "kitty", "current-theme.conf"),
+                build_terminal_palette(colors))]
+    for path, contents in outputs:
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(contents)
+        except OSError as error:
+            sys.stderr.write(f"Cannot write {path}: {error}\n")
+
+    # Preserve the existing Zed theme's syntax map while replacing its shared
+    # UI and embedded-terminal colours.
+    for zed_file in (ZED_THEME_FILE, ZED_STATIC_THEME_FILE):
+        try:
+            if os.path.exists(zed_file):
+                with open(zed_file, encoding="utf-8") as handle:
+                    document = json.load(handle)
+                style = document["themes"][0]["style"]
+                style.update({
+                    "background": background, "surface.background": background,
+                    "elevated_surface.background": colors["surface"],
+                    "text": foreground, "text.muted": colors["textMuted"],
+                    "text.accent": accent, "icon": foreground, "icon.accent": accent,
+                    "border": colors["border"], "border.focused": accent,
+                    "editor.background": background,
+                    "editor.gutter.background": background,
+                    "terminal.background": background, "terminal.foreground": foreground,
+                    **{f"terminal.ansi.{name}": value for name, value in zip(names, normal)},
+                    **{f"terminal.ansi.bright_{name}": value for name, value in zip(names, bright)},
+                })
+                with open(zed_file, "w", encoding="utf-8") as handle:
+                    json.dump(document, handle, indent=2)
+                    handle.write("\n")
+        except (OSError, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
+            sys.stderr.write(f"Cannot update Zed theme {zed_file}: {error}\n")
 
 
 def write_greetings(colors):
@@ -1337,18 +1432,41 @@ statusbar {{ border-top: 1px solid @borders; }}
      for the name to mean something */
 .split-view-inactive-pane .view {{ background-color: {dim}; }}
 """)
-    lines.append("")
     return "\n".join(lines)
 
 
+def build_gtk2_rc(colors):
+    """GTK2 rc colours matching the GTK3/4 generated sheets."""
+    accent = colors.get("accent", "#0a84ff")
+    ground = gtk_ground(colors.get("background", "#1e1e1e"), accent)
+    raised = gtk_ground(colors.get("surface", ground), accent)
+    text = colors.get("text", "#ffffff")
+    muted = colors.get("textMuted", text)
+    return textwrap.dedent(f"""\
+        # GENERATED by scripts/theme_manager.py on every palette change.
+        gtk-color-scheme = "bg_color:{ground}\\nfg_color:{text}\\nbase_color:{ground}\\ntext_color:{text}\\nselected_bg_color:{accent}\\nselected_fg_color:{colors.get('accentText', '#ffffff')}\\ntooltip_bg_color:{raised}\\ntooltip_fg_color:{text}"
+        style "impasto" {{
+          bg[NORMAL] = "{ground}"
+          bg[ACTIVE] = "{raised}"
+          bg[SELECTED] = "{accent}"
+          fg[NORMAL] = "{text}"
+          fg[INSENSITIVE] = "{muted}"
+          text[NORMAL] = "{text}"
+          base[NORMAL] = "{ground}"
+        }}
+        class "*" style "impasto"
+    """)
+
+
 def write_gtk_theme(colors):
-    """Write both sheets into the GTK config directories.
+    """Write GTK2, GTK3 and GTK4 theme overrides.
 
     Not guarded on a binary (there is no `gtk` command); the symlink check
     still applies. GTK reads gtk.css once, so only newly started applications
     pick it up.
     """
-    for root, path, build in ((GTK4_DIR, GTK4_CSS_FILE, build_gtk4_css),
+    for root, path, build in ((GTK2_DIR, GTK2_RC_FILE, build_gtk2_rc),
+                              (GTK4_DIR, GTK4_CSS_FILE, build_gtk4_css),
                               (GTK3_DIR, GTK3_CSS_FILE, build_gtk3_css)):
         if os.path.islink(root):
             sys.stderr.write(f"{root} is a symlink, so GTK's colours are "
@@ -1588,7 +1706,7 @@ def write_icon_theme(colors):
     return True
 
 
-def build_qt_colors(colors):
+def build_qt_colors(colors, roles=QT_ROLES):
     """A QPalette in qt6ct's format: three colour groups of 22 roles.
 
     Uses the same grounds as GTK (gtk_ground), so Qt and GTK windows match,
@@ -1647,7 +1765,7 @@ def build_qt_colors(colors):
 
     def group(mapping):
         # #AARRGGBB, the form qt6ct's own schemes use.
-        return ", ".join("#ff" + mapping[role].lstrip("#") for role in QT_ROLES)
+        return ", ".join("#ff" + mapping[role].lstrip("#") for role in roles)
 
     return "\n".join([
         "# GENERATED by scripts/theme_manager.py on every palette change.",
@@ -1660,22 +1778,22 @@ def build_qt_colors(colors):
     ]) + "\n"
 
 
-def build_qt6ct_config():
-    """qt6ct's settings: style, icon theme and colour scheme path.
+def build_qtct_config(colors_file, generation):
+    """qt5ct/qt6ct settings: style, icon theme and colour scheme path.
 
-    No [Fonts] section: qt6ct stores fonts as serialized QVariants, and a font
-    set here would apply to Quickshell as well.
+    No [Fonts] section: these tools store fonts as serialized QVariants, and a
+    font set here would apply to Quickshell as well.
     """
     return "\n".join([
         "# GENERATED by scripts/theme_manager.py on every palette change.",
-        "# qt6ct's own window writes this file as well; what it saves there is",
+        f"# qt{generation}ct's own window writes this file as well; what it saves there is",
         "# lost at the next switch.",
         "",
         "[Appearance]",
         f"style={QT6CT_STYLE}",
         f"icon_theme={QT6CT_ICONS}",
         "custom_palette=true",
-        f"color_scheme_path={QT6CT_COLORS_FILE}",
+        f"color_scheme_path={colors_file}",
         "# Qt's own file dialog rather than the GTK one: a themed dialog on a",
         "# themed window, instead of the one window in the room that is not.",
         "standard_dialogs=default",
@@ -1780,24 +1898,26 @@ def write_kde_colors(colors):
     # Written to a temporary file and renamed, so it is never left truncated.
     temporary = KDEGLOBALS_FILE + ".impasto"
     try:
+        output = StringIO()
+        parser.write(output, space_around_delimiters=False)
         with open(temporary, "w", encoding="utf-8") as handle:
-            parser.write(handle, space_around_delimiters=False)
+            handle.write(output.getvalue().rstrip() + "\n")
         os.replace(temporary, KDEGLOBALS_FILE)
     except OSError as error:
         sys.stderr.write(f"Cannot write kdeglobals: {error}\n")
 
 
-def write_qt6ct_theme(colors):
-    """Write qt6ct's colour scheme and config.
+def write_qtct_theme(colors, colors_file, config_file, generation):
+    """Write one qt5ct/qt6ct colour scheme and config.
 
-    Only newly started Qt applications pick up the change: qt6ct's directory
-    watcher does not repaint windows that are already open. Skipped when qt6ct
-    is not installed.
+    Only newly started Qt applications pick up the change: qtct's directory
+    watcher does not repaint windows that are already open. Generate the files
+    even when the corresponding control panel is not installed, so a later
+    install still inherits the active palette.
     """
-    if not shutil.which("qt6ct"):
-        return
-    for path, contents in ((QT6CT_COLORS_FILE, build_qt_colors(colors)),
-                           (QT6CT_CONFIG_FILE, build_qt6ct_config())):
+    roles = QT_ROLES if generation == 6 else QT_ROLES[:-1]
+    for path, contents in ((colors_file, build_qt_colors(colors, roles)),
+                           (config_file, build_qtct_config(colors_file, generation))):
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as handle:
@@ -1807,9 +1927,79 @@ def write_qt6ct_theme(colors):
 
 
 def write_qt_theme(colors):
-    """Write the qt6ct palette (all Qt apps) and kdeglobals (KDE apps)."""
-    write_qt6ct_theme(colors)
+    """Write Qt5/Qt6 palettes and kdeglobals for KDE applications."""
+    write_qtct_theme(colors, QT5CT_COLORS_FILE, QT5CT_CONFIG_FILE, 5)
+    write_qtct_theme(colors, QT6CT_COLORS_FILE, QT6CT_CONFIG_FILE, 6)
     write_kde_colors(colors)
+
+
+def write_hypr_theme(colors):
+    """Write the palette consumed by modules/colors_matugen.lua and reload."""
+    values = {
+        "background": colors["background"], "foreground": colors["text"],
+        "surface": colors["surface"], "surface_variant": colors["surfaceHover"],
+        "primary": colors["accent"], "on_primary": colors["accentText"],
+        "secondary": colors["accentHover"], "on_secondary": colors["text"],
+        "tertiary": colors["blue"], "on_tertiary": colors["accentText"],
+        "error": colors["red"], "on_error": colors["accentText"],
+        "outline": colors["border"], "shadow": "#000000",
+    }
+    lines = ["# GENERATED by scripts/theme_manager.py on every palette change.", ""]
+    lines += [f"${key} = {value}" for key, value in values.items()]
+    lines += [""] + [f"env = MATUGEN_{key.upper()},{value}"
+                       for key, value in values.items() if key != "shadow"]
+    palette_is_light = (luminance(*hex_to_rgb(colors["background"]))
+                        > GTK_LIGHT_ABOVE)
+    lines.append(f"env = GTK_APPLICATION_PREFER_DARK_THEME,{int(not palette_is_light)}")
+    try:
+        os.makedirs(os.path.dirname(HYPR_COLORS_FILE), exist_ok=True)
+        with open(HYPR_COLORS_FILE, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+    except OSError as error:
+        sys.stderr.write(f"Cannot write Hyprland palette: {error}\n")
+        return
+    if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+
+
+def ensure_flatpak_theme_access(colors):
+    """Expose generated host theme files and the palette's mode to sandboxes."""
+    if not shutil.which("flatpak"):
+        return
+    palette_is_light = (luminance(*hex_to_rgb(colors["background"]))
+                        > GTK_LIGHT_ABOVE)
+    command = ["flatpak", "override", "--user",
+               "--filesystem=xdg-config/gtk-2.0:ro",
+               "--filesystem=xdg-config/gtk-3.0:ro",
+               "--filesystem=xdg-config/gtk-4.0:ro",
+               "--filesystem=xdg-config/qt5ct:ro",
+               "--filesystem=xdg-config/qt6ct:ro",
+               "--filesystem=xdg-config/kdeglobals:ro",
+               f"--filesystem={GTK2_RC_FILE}:ro",
+               f"--env=GTK_APPLICATION_PREFER_DARK_THEME={int(not palette_is_light)}"]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.stderr.write(f"Cannot update Flatpak theme access: {result.stderr.strip()}\n")
+
+
+def update_system_color_scheme(colors):
+    """Publish the palette's light/dark preference for GTK and Electron apps.
+
+    Electron apps that follow `prefers-color-scheme` learn this through the
+    desktop settings/portal; apps still own their exact UI colors.
+    """
+    if not shutil.which("gsettings"):
+        return
+    palette_is_light = (luminance(*hex_to_rgb(colors["background"]))
+                        > GTK_LIGHT_ABOVE)
+    result = subprocess.run(
+        ["gsettings", "set", "org.gnome.desktop.interface", "color-scheme",
+         "prefer-light" if palette_is_light else "prefer-dark"],
+        capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.stderr.write(f"Cannot update desktop color-scheme preference: "
+                         f"{result.stderr.strip()}\n")
 
 
 def build_vesktop_css(colors):
@@ -3956,6 +4146,7 @@ def main():
     elif action == "push-terminal-palette" and argument:
         colors = json.loads(argument)
         push_terminal_palette(colors)
+        write_terminal_themes(colors)
         write_greetings(colors)
         write_btop_theme(colors)
         write_cava_theme(colors)
@@ -3965,6 +4156,9 @@ def main():
         write_gtk_theme(colors)
         write_icon_theme(colors)
         write_qt_theme(colors)
+        write_hypr_theme(colors)
+        update_system_color_scheme(colors)
+        ensure_flatpak_theme_access(colors)
         write_vesktop_css(colors)
         write_spicetify_colors(colors)
         write_vscodium_theme(colors)

@@ -1,26 +1,26 @@
 /* Written by theme_manager.py on every palette push. */
 /* Anything put here by hand is lost on the next one. */
 
-@define-color theme_bg_color #102733;
-@define-color theme_fg_color #eef2f7;
-@define-color theme_base_color #102733;
-@define-color theme_text_color #eef2f7;
-@define-color theme_selected_bg_color #0E7491;
-@define-color theme_selected_fg_color #ffffff;
-@define-color insensitive_bg_color #102733;
-@define-color insensitive_fg_color #94a1b2;
-@define-color insensitive_base_color #102733;
-@define-color theme_unfocused_bg_color #152d39;
-@define-color theme_unfocused_fg_color #94a1b2;
-@define-color theme_unfocused_base_color #152d39;
-@define-color theme_unfocused_text_color #eef2f7;
-@define-color theme_unfocused_selected_bg_color #0E7491;
-@define-color theme_unfocused_selected_fg_color #ffffff;
-@define-color borders #364d5e;
-@define-color unfocused_borders #364d5e;
-@define-color warning_color #f9e2af;
-@define-color error_color #f38ba8;
-@define-color success_color #a6e3a1;
+@define-color theme_bg_color #3e4d59;
+@define-color theme_fg_color #eceff4;
+@define-color theme_base_color #3e4d59;
+@define-color theme_text_color #eceff4;
+@define-color theme_selected_bg_color #88c0d0;
+@define-color theme_selected_fg_color #2e3440;
+@define-color insensitive_bg_color #3e4d59;
+@define-color insensitive_fg_color #d8dee9;
+@define-color insensitive_base_color #3e4d59;
+@define-color theme_unfocused_bg_color #3a4854;
+@define-color theme_unfocused_fg_color #d8dee9;
+@define-color theme_unfocused_base_color #3a4854;
+@define-color theme_unfocused_text_color #eceff4;
+@define-color theme_unfocused_selected_bg_color #88c0d0;
+@define-color theme_unfocused_selected_fg_color #2e3440;
+@define-color borders #4f6072;
+@define-color unfocused_borders #4f6072;
+@define-color warning_color #ebcb8b;
+@define-color error_color #dfb0b5;
+@define-color success_color #aac395;
 
 
 /* ── THE GROUND ──────────────────────────────────────────────────────── */
@@ -37,7 +37,7 @@ headerbar, .titlebar, menubar, toolbar, .toolbar, .primary-toolbar,
 searchbar, actionbar, infobar, statusbar, notebook > header,
 popover, popover.background, menu, .menu, .context-menu,
 tooltip, tooltip.background {
-  background-color: #1b333f;
+  background-color: #36444f;
   background-image: none;
   color: @theme_fg_color;
   border-color: @borders;
@@ -60,7 +60,7 @@ tooltip, tooltip.background {
 .sidebar, placessidebar, .shortcuts-pane, .tree-pane,
 .sidebar .view, .sidebar list, placessidebar list, placessidebar .view,
 .shortcuts-pane .view, .tree-pane .view {
-  background-color: #1b333f;
+  background-color: #36444f;
   color: @theme_fg_color;
 }
 
@@ -88,7 +88,7 @@ progressbar progress, levelbar block.filled, scale highlight, scale fill {
   background-color: @theme_selected_bg_color;
 }
 
-link, *:link { color: #1299bf; }
+link, *:link { color: #8fc3d2; }
 
 
 /* ── FIELDS AND BUTTONS ──────────────────────────────────────────────── */
@@ -103,14 +103,14 @@ entry, spinbutton, entry.search {
 entry:focus { border-color: @theme_selected_bg_color; }
 
 button, combobox button {
-  background-color: #29404d;
+  background-color: #485868;
   background-image: none;
   color: @theme_fg_color;
   border-color: @borders;
   text-shadow: none;
 }
 
-button:hover { background-color: #1b333f; }
+button:hover { background-color: #36444f; }
 button:disabled { color: @insensitive_fg_color; }
 
 button:checked, button:active {
@@ -131,7 +131,7 @@ button.flat, button.titlebutton, toolbar button, headerbar button,
 toolbar button:hover, headerbar button:hover, .toolbar button:hover,
 .path-bar-button:hover, .location-button:hover,
 .path-bar-button:checked, .location-button:checked {
-  background-color: #29404d;
+  background-color: #485868;
   color: @theme_fg_color;
 }
 
@@ -155,4 +155,4 @@ statusbar { border-top: 1px solid @borders; }
 
 /* · this one Thunar paints itself, from a named colour, so all it needs is
      for the name to mean something */
-.split-view-inactive-pane .view { background-color: #152d39; }
+.split-view-inactive-pane .view { background-color: #3a4854; }
