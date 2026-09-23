@@ -37,8 +37,10 @@ Rectangle {
     readonly property int activeId: HyprlandService.activeOn(root.screenName)
         || HyprlandService.activeId
 
-    readonly property int dotSize: 6
-    readonly property int activeWidth: 22
+    // Keep the selected pill proportional to the dots. This is independent
+    // from the bar-icon scale so the workspace strip can be tuned on its own.
+    readonly property int dotSize: SettingsService.workspaceIconSize
+    readonly property int activeWidth: dotSize * 3 + 4
     readonly property int slotSpacing: 8
 
     implicitHeight: Theme.capsuleHeight
@@ -118,7 +120,8 @@ Rectangle {
                     Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
                 }
 
-                // Fills the slot, gap included; a 6 px target is too small.
+                // Fills the slot, gap included; the visible dot alone is too
+                // small to be a reliable click target.
                 MouseArea {
                     id: mouse
                     anchors.fill: parent

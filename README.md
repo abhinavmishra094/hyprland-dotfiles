@@ -153,6 +153,17 @@ To switch themes, modify the `@import` line in `rofi/config.rasi`.
 ### Quickshell Styling
 Edit `quickshell/theme/Theme.qml` to customize the status bar appearance.
 
+### Bar Workspaces
+Open **Settings → Bar → Workspaces** to change the number of workspace
+indicators, the maximum workspace count, and **Workspace icon size**. The icon
+size scales both inactive dots and the active workspace pill together.
+
+### Sunshine
+Sunshine's shared configuration is stored in `sunshine/apps.json` and
+`sunshine/sunshine.conf`; the supplied user service starts it with the Hyprland
+session. Local `sunshine.log.*` files and `portal_token` are runtime data and
+are intentionally not committed.
+
 ## 🔧 Customization
 
 ### Monitor Configuration

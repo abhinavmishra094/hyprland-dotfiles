@@ -83,6 +83,7 @@ Singleton {
     readonly property alias spectrumOnEmpty: config.spectrumOnEmpty
     readonly property alias workspaceCount: config.workspaceCount
     readonly property alias workspaceMax: config.workspaceMax
+    readonly property alias workspaceIconSize: config.workspaceIconSize
     readonly property alias motionScale: config.motionScale
     readonly property alias motionCurve: config.motionCurve
     readonly property alias animationPreset: config.animationPreset
@@ -547,6 +548,9 @@ Singleton {
         // past `workspaceCount` still show while occupied.
         property int workspaceCount: 5
         property int workspaceMax: 10
+        // Diameter of inactive workspace dots. The active pill derives from
+        // it so the whole strip remains visually balanced.
+        property int workspaceIconSize: 6
 
         // Percentage. 100 is the designed speed; 0 disables animation.
         property int motionScale: 100

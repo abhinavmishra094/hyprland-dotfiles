@@ -337,8 +337,9 @@ SettingsSection {
                                 index < SettingsService.workspaceCount
 
                             anchors.verticalCenter: parent.verticalCenter
-                            width: focused ? 22 : 6
-                            height: 6
+                            width: focused ? SettingsService.workspaceIconSize * 3 + 4
+                                : SettingsService.workspaceIconSize
+                            height: SettingsService.workspaceIconSize
                             radius: height / 2
                             color: focused ? Theme.accent
                                 : (kept ? Theme.indicatorDim : "transparent")
@@ -356,6 +357,15 @@ SettingsSection {
                     }
                 }
             }
+        }
+
+        SettingSlider {
+            label: Tr.t("Workspace icon size")
+            value: SettingsService.workspaceIconSize
+            from: 4
+            to: 16
+            unit: " px"
+            onMoved: value => SettingsService.set("workspaceIconSize", Math.round(value))
         }
 
         SettingSlider {
