@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 
 Item {
     id: root
@@ -21,6 +22,16 @@ Item {
     property double lastTxBytes: -1
     property double lastSampleMs: 0
     property var wifiRows: []
+    property string page: "summary"
+    property string mediaTitle: "Nothing playing"
+    property string mediaArtist: ""
+    property string mediaStatus: "Stopped"
+    property string cpuUsage: "--"
+    property string memoryUsage: "--"
+    property string batteryLevel: "--"
+    property string batteryState: "Unavailable"
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var sinkAudio: sink ? sink.audio : null
     readonly property int islandWidth: Math.min(720, Math.max(560, panelWindow.width - Theme.outerMargin * 4))
     readonly property int islandHeight: 440
 
@@ -110,15 +121,26 @@ Item {
         return point.x;
     }
 
+    function refreshSummary() {
+        mediaProcess.running = false;
+        statsProcess.running = false;
+        batteryProcess.running = false;
+        mediaProcess.running = true;
+        statsProcess.running = true;
+        batteryProcess.running = true;
+    }
+
     width: 0
     height: 0
     onOpenChanged: {
         overlay.visible = open;
         if (open) {
+            page = "summary";
             lastRxBytes = -1;
             lastTxBytes = -1;
             lastSampleMs = 0;
             refreshNetwork();
+            refreshSummary();
         }
     }
 
@@ -186,6 +208,53 @@ Item {
                 }
             }
 
+        }
+
+        Process {
+            id: mediaProcess
+
+            command: ["sh", "-c", "playerctl metadata --format '{{status}}\\t{{title}}\\t{{artist}}' 2>/dev/null || true"]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const fields = text.trim().split("\t");
+                    root.mediaStatus = fields[0] || "Stopped";
+                    root.mediaTitle = fields[1] || "Nothing playing";
+                    root.mediaArtist = fields[2] || "";
+                }
+            }
+        }
+
+        Process {
+            id: statsProcess
+
+            command: ["sh", "-c", "read cpu u n s i w q sq st g gn < /proc/stat; idle1=$i; total1=$((u+n+s+i+w+q+sq+st)); sleep .15; read cpu u n s i w q sq st g gn < /proc/stat; idle2=$i; total2=$((u+n+s+i+w+q+sq+st)); cpu=$((100*(total2-total1-idle2+idle1)/(total2-total1))); mem=$(free | awk '/Mem:/ {printf \\\"%.0f\\\", $3/$2*100}'); printf '%s %s\\n' \\\"$cpu\\\" \\\"$mem\\\""]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const fields = text.trim().split(" ");
+                    root.cpuUsage = fields[0] ? `${fields[0]}%` : "--";
+                    root.memoryUsage = fields[1] ? `${fields[1]}%` : "--";
+                }
+            }
+        }
+
+        Process {
+            id: batteryProcess
+
+            command: ["sh", "-c", "b=$(find /sys/class/power_supply -maxdepth 1 -name 'BAT*' | head -1); if [ -n \\\"$b\\\" ]; then printf '%s\\t%s\\n' \\\"$(cat \\\"$b/capacity\\\")\\\" \\\"$(cat \\\"$b/status\\\")\\\"; fi"]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const fields = text.trim().split("\t");
+                    root.batteryLevel = fields[0] ? `${fields[0]}%` : "AC";
+                    root.batteryState = fields[1] || "Connected";
+                }
+            }
+        }
+
+        Timer {
+            interval: 3000
+            repeat: true
+            running: root.open && root.page === "summary"
+            onTriggered: root.refreshSummary()
         }
 
         Process {
@@ -296,10 +365,172 @@ Item {
                 NumberAnimation { duration: 140 }
             }
 
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 14
+                visible: root.page === "summary"
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        Text {
+                            text: Qt.formatDateTime(new Date(), "dddd, d MMMM")
+                            color: Theme.foreground
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 17
+                            font.weight: Theme.fontWeight
+                        }
+
+                        Text {
+                            text: "Control island"
+                            color: Theme.mutedForeground
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                        }
+                    }
+
+                    Rectangle {
+                        implicitWidth: 92
+                        implicitHeight: 30
+                        radius: 15
+                        color: detailMouse.containsMouse ? Theme.barSurfaceHover : "transparent"
+                        border.width: 1
+                        border.color: Theme.barBorder
+
+                        Text { anchors.centerIn: parent; text: "Details  ›"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 13 }
+                        MouseArea { id: detailMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "details" }
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    columns: 2
+                    columnSpacing: 12
+                    rowSpacing: 12
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: 18
+                        color: Theme.barSurfaceHover
+                        border.width: 1
+                        border.color: Theme.barBorder
+
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 16
+                            spacing: 8
+                            Text { text: "󰎇  Now playing"; color: Theme.clock; font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Theme.fontWeight }
+                            Text { width: parent.width; text: root.mediaTitle; elide: Text.ElideRight; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 18; font.weight: Theme.fontWeight }
+                            Text { width: parent.width; text: root.mediaArtist || root.mediaStatus; elide: Text.ElideRight; color: Theme.mutedForeground; font.family: Theme.fontFamily; font.pixelSize: 13 }
+                            Item { width: 1; height: 4 }
+                            Row {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 24
+                                Repeater {
+                                    model: [{ icon: "󰒮", action: "previous" }, { icon: root.mediaStatus === "Playing" ? "󰏤" : "󰐊", action: "play-pause" }, { icon: "󰒭", action: "next" }]
+                                    delegate: Text {
+                                        required property var modelData
+                                        text: modelData.icon
+                                        color: Theme.foreground
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 22
+                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Quickshell.execDetached(["playerctl", parent.modelData.action]); summaryRefresh.restart(); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: 18
+                        color: Theme.barSurfaceHover
+                        border.width: 1
+                        border.color: Theme.barBorder
+
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 16
+                            spacing: 12
+                            Text { text: "󰍛  System"; color: Theme.volume; font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Theme.fontWeight }
+                            Row { width: parent.width; Text { width: parent.width / 2; text: `CPU\n${root.cpuUsage}`; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 17 } Text { text: `Memory\n${root.memoryUsage}`; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 17 } }
+                            Rectangle { width: parent.width; height: 1; color: Theme.barBorder }
+                            Text { text: `󰁹  ${root.batteryLevel}  ${root.batteryState}`; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 15 }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: 18
+                        color: Theme.barSurfaceHover
+                        border.width: 1
+                        border.color: Theme.barBorder
+
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 16
+                            spacing: 12
+                            Text { text: "󰕾  Sound"; color: Theme.microphone; font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Theme.fontWeight }
+                            Text { text: root.sinkAudio ? `${Math.round(root.sinkAudio.volume * 100)}%` : "Unavailable"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 28; font.weight: Theme.fontWeight }
+                            Rectangle { width: parent.width; height: 6; radius: 3; color: Theme.barBorder; Rectangle { width: parent.width * Math.min(1, root.sinkAudio ? root.sinkAudio.volume : 0); height: parent.height; radius: parent.radius; color: Theme.volume } }
+                            Row { spacing: 10; Text { text: root.sinkAudio && root.sinkAudio.muted ? "Unmute" : "Mute"; color: Theme.foreground; font.family: Theme.fontFamily; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (root.sinkAudio) root.sinkAudio.muted = !root.sinkAudio.muted } } Text { text: "Mixer"; color: Theme.foreground; font.family: Theme.fontFamily; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["pavucontrol"]) } } }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: 18
+                        color: Theme.barSurfaceHover
+                        border.width: 1
+                        border.color: Theme.barBorder
+
+                        GridLayout {
+                            anchors.centerIn: parent
+                            columns: 2
+                            columnSpacing: 22
+                            rowSpacing: 18
+                            Repeater {
+                                model: [{ icon: "󰤨", label: "Network", action: "details" }, { icon: "󰃭", label: "Calendar", action: "details" }, { icon: "󰌾", label: "Lock", command: ["hyprlock"] }, { icon: "󰐥", label: "Power", command: ["systemctl", "poweroff"] }]
+                                delegate: Column {
+                                    required property var modelData
+                                    spacing: 4
+                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: parent.modelData.icon; color: Theme.clock; font.family: Theme.fontFamily; font.pixelSize: 24 }
+                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: parent.modelData.label; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (parent.modelData.action === "details") root.page = "details"; else Quickshell.execDetached(parent.modelData.command); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Timer { id: summaryRefresh; interval: 250; onTriggered: root.refreshSummary() }
+
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 18
                 spacing: 14
+                visible: root.page === "details"
+
+                Rectangle {
+                    Layout.preferredWidth: 32
+                    Layout.fillHeight: true
+                    color: "transparent"
+
+                    Text { anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter; text: "‹"; color: Theme.foreground; font.pixelSize: 28 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "summary" }
+                }
 
                 Rectangle {
                     Layout.fillHeight: true
