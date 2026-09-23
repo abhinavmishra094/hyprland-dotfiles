@@ -15,7 +15,7 @@ Item {
     property var clipboardEntries: []
     property string query: ""
     property int selectedIndex: 0
-    readonly property var results: filterApplications(query)
+    property var results: []
     readonly property string modeIcon: query.startsWith("=") ? "󰃬" : query.startsWith("@") ? "󰖯" : query.startsWith("'") ? "󰅍" : query.startsWith(">") ? "󰆍" : "󰀻"
 
     function filterApplications(value) {
@@ -53,6 +53,12 @@ Item {
         return matching.slice(0, 9).map((app) => Object.assign({ kind: "app" }, app));
     }
 
+    function rebuildResults() {
+        results = filterApplications(query);
+        selectedIndex = 0;
+        Qt.callLater(() => resultList.positionViewAtBeginning());
+    }
+
     function show() {
         open = true;
         query = "";
@@ -61,6 +67,7 @@ Item {
         appIndex.running = true;
         windowIndex.running = true;
         clipboardIndex.running = true;
+        rebuildResults();
         Qt.callLater(() => searchField.forceActiveFocus());
     }
 
@@ -104,6 +111,7 @@ Item {
             onStreamFinished: {
                 try {
                     root.applications = JSON.parse(text || "[]");
+                    root.rebuildResults();
                 } catch (error) {
                     root.applications = [];
                 }
@@ -118,6 +126,7 @@ Item {
             onStreamFinished: {
                 try {
                     root.windows = JSON.parse(text || "[]").map((client) => ({ kind: "window", name: client.title || client.class || "Window", subtitle: `${client.class || "Application"} · workspace ${client.workspace ? client.workspace.id : "?"}`, icon: "󰖯", address: client.address }));
+                    root.rebuildResults();
                 } catch (error) {
                     root.windows = [];
                 }
@@ -135,6 +144,7 @@ Item {
                     const label = tab >= 0 ? line.slice(tab + 1) : line;
                     return { kind: "clipboard", name: label, subtitle: "Clipboard history · Enter copies it", icon: "󰅍", raw: line };
                 });
+                root.rebuildResults();
             }
         }
     }
@@ -199,9 +209,9 @@ Item {
                         clip: true
                         selectionColor: Theme.focusedWorkspace
                         selectedTextColor: Theme.focusedWorkspaceForeground
-                        onTextEdited: {
+                        onTextChanged: {
                             root.query = text;
-                            root.selectedIndex = 0;
+                            root.rebuildResults();
                         }
                         Keys.onEscapePressed: root.open = false
                         Keys.onUpPressed: root.moveSelection(-1)
@@ -241,7 +251,9 @@ Item {
                     id: resultList
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    model: root.results
+                    model: ScriptModel {
+                        values: root.results
+                    }
                     spacing: 3
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
