@@ -46,7 +46,8 @@ Item {
                 RingIndicator {
                     anchors.fill: parent
                     thickness: 2.5
-                    progress: AudioService.muted ? 0 : AudioService.volume / 100
+                    progress: AudioService.muted ? 0
+                        : AudioService.volume / AudioService.maxVolume
                     trackColor: Theme.indicatorDim
                     fillColor: Theme.indicator
 
@@ -76,7 +77,8 @@ Item {
                 Layout.preferredHeight: 56
                 Layout.alignment: Qt.AlignVCenter
                 thickness: 3.5
-                progress: AudioService.muted ? 0 : AudioService.volume / 100
+                progress: AudioService.muted ? 0
+                    : AudioService.volume / AudioService.maxVolume
                 trackColor: Theme.indicatorDim
                 fillColor: Theme.indicator
 
@@ -126,7 +128,7 @@ Item {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         implicitHeight: sliderMouse.containsMouse ? 6 : 4
-                        progress: AudioService.volume / 100
+                        progress: AudioService.volume / AudioService.maxVolume
                         fillColor: AudioService.muted
                             ? Theme.indicatorDim : Theme.accent
 
@@ -145,11 +147,11 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onPressed: event => AudioService.setVolume(
-                            Math.round(event.x / slider.width * 100))
+                            Math.round(event.x / slider.width * AudioService.maxVolume))
                         onPositionChanged: event => {
                             if (pressed)
-                                AudioService.setVolume(Math.max(0, Math.min(100,
-                                    Math.round(event.x / slider.width * 100))))
+                                AudioService.setVolume(Math.max(0, Math.min(AudioService.maxVolume,
+                                    Math.round(event.x / slider.width * AudioService.maxVolume))))
                         }
                     }
                 }

@@ -21,6 +21,8 @@ import Quickshell.Services.Pipewire
 Singleton {
     id: root
 
+    readonly property int maxVolume: 150
+
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property bool ready: root.sink !== null && root.sink.ready
 
@@ -49,7 +51,7 @@ Singleton {
     function setVolume(percent: int): void {
         if (!root.ready)
             return
-        root.sink.audio.volume = Math.max(0, Math.min(100, percent)) / 100
+        root.sink.audio.volume = Math.max(0, Math.min(root.maxVolume, percent)) / 100
     }
 
     function toggleMute(): void {

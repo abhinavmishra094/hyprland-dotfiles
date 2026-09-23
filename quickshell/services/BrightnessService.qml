@@ -191,6 +191,7 @@ Singleton {
             property int level: 0
             property int ceiling: 0
             property bool answering: false
+            property int readAttempts: 0
 
             readonly property bool available: display.backlight
                 || (display.bus !== "" && display.answering)
@@ -236,7 +237,7 @@ Singleton {
                 display.written = display.wanted
                 display.writer.command = display.backlight
                     ? ["brightnessctl", "--quiet", "set", `${display.written}%`]
-                    : ["ddcutil", "--bus", display.bus, "--noverify", "--skip-ddc-checks",
+                    : ["ddcutil", "--bus", display.bus, "--skip-ddc-checks",
                        "setvcp", "10", `${Math.round(display.written / 100 * display.ceiling)}`]
                 display.writer.running = true
             }
@@ -273,15 +274,33 @@ Singleton {
                             && level >= 0 && maximum > 0
                         if (!display.answering)
                             return
+                        display.readAttempts = 0
                         display.ceiling = maximum
                         if (display.wanted < 0)
                             display.level = Math.round(level / maximum * 100)
                     }
                 }
-                onExited: Qt.callLater(display.flush)
+                onExited: {
+                    if (!display.answering && display.bus !== "" && display.readAttempts < 5) {
+                        display.readAttempts += 1
+                        display.readRetry.restart()
+                    }
+                    Qt.callLater(display.flush)
+                }
             }
 
-            onBusChanged: display.read()
+            // DDC monitors are often still waking when the shell starts.
+            // Retry a few times instead of hiding brightness for the session
+            // after a single failed query.
+            readonly property Timer readRetry: Timer {
+                interval: 1000
+                onTriggered: display.read()
+            }
+
+            onBusChanged: {
+                display.readAttempts = 0
+                display.read()
+            }
             Component.onCompleted: display.read()
         }
     }

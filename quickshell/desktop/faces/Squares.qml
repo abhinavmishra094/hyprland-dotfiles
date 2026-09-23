@@ -89,7 +89,8 @@ Item {
             RingIndicator {
                 anchors.fill: parent
                 thickness: 3
-                progress: AudioService.muted ? 0 : AudioService.volume / 100
+                progress: AudioService.muted ? 0
+                    : AudioService.volume / AudioService.maxVolume
                 trackColor: root.ink.dim
                 fillColor: root.ink.text
 

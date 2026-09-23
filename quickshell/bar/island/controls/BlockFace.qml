@@ -77,6 +77,7 @@ Item {
                 height: Math.min(parent.height, 48)
                 icon: AudioService.icon
                 value: AudioService.volume
+                to: AudioService.maxVolume
                 available: AudioService.ready
                 dimmed: AudioService.muted
                 onMoved: value => AudioService.setVolume(value)

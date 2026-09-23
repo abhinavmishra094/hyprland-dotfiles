@@ -56,7 +56,7 @@ Singleton {
                 return
             root.requested(AudioService.icon,
                            `${AudioService.volume}%`,
-                           AudioService.volume / 100)
+                           AudioService.volume / AudioService.maxVolume)
         }
     }
 

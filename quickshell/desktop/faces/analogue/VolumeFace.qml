@@ -27,7 +27,7 @@ Instrument {
         anchors.centerIn: parent
         ink: face.ink
         size: Math.min(parent.width, parent.height)
-        fraction: AudioService.volume / 100
+        fraction: AudioService.volume / AudioService.maxVolume
         muted: AudioService.muted
     }
 
@@ -36,7 +36,8 @@ Instrument {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            progress: AudioService.muted ? 0 : AudioService.volume / 100
+            progress: AudioService.muted ? 0
+                : AudioService.volume / AudioService.maxVolume
             fillColor: face.ink.accent
             trackColor: face.ink.raised
         }
