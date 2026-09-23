@@ -9,13 +9,14 @@ import "../../theme"
 Item {
     id: root
 
-    implicitWidth: icons.implicitWidth
+    implicitWidth: icons.implicitWidth + 12
     implicitHeight: Theme.capsuleHeight
 
     Row {
         id: icons
 
-        anchors.fill: parent
+        anchors.centerIn: parent
+        height: parent.height
         spacing: 2
 
         Repeater {
@@ -26,7 +27,7 @@ Item {
 
                 required property var modelData
 
-                width: Theme.capsuleHeight - 6
+                width: Theme.barIconSize + 8
                 height: Theme.capsuleHeight
 
                 Rectangle {

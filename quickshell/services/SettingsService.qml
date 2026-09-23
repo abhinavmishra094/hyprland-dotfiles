@@ -152,8 +152,8 @@ Singleton {
     // `split` starts a new capsule; neither is a module.
     readonly property var barDefaults: ({
         left: ["workspaces", "split", "overview", "split", "launcher", "capture"],
-        right: ["notifications", "network", "bluetooth", "volume", "battery", "tray",
-                "split", "stats", "pet"]
+        right: ["notifications", "network", "bluetooth", "volume", "battery",
+                "split", "tray", "split", "stats", "pet"]
     })
 
     // An entry is a bare id, or `{ id, shape, figure, when }` when the piece
