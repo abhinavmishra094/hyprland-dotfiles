@@ -29,9 +29,15 @@ bind("SUPER + F12", sh("pactl set-sink-volume @DEFAULT_AUDIO_SINK@ +5%"))
 bind("SUPER + F11", sh("pactl set-sink-volume @DEFAULT_AUDIO_SINK@ -5%"))
 bind("ALT + H", sh("~/.config/hypr/toggle-scale.sh"))
 bind("SUPER + SPACE", hl.dsp.global("quickshell:launcher"))
-bind("F9", sh("/home/abhinav/.local/bin/parakeet-ptt toggle"), {
-    description = "Parakeet toggle recording",
+-- bind("F9", sh("/home/abhinav/.local/bin/parakeet-ptt toggle"), {
+--     description = "Parakeet toggle recording",
+-- })
+bind("F10", sh("/home/abhinav/.local/bin/qwen-ptt toggle"), {
+    description = "Qwen toggle recording",
 })
+-- bind("F12", sh("env QWEN_PTT_ID=qwen17 QWEN_MODEL_NAME=Qwen/Qwen3-ASR-1.7B QWEN_API_URL=http://127.0.0.1:5094/v1/audio/transcriptions /home/abhinav/.local/bin/qwen-ptt toggle"), {
+--     description = "Qwen 1.7B toggle recording",
+-- })
 bind("SUPER + I", sh("hyprsettings"))
 bind("SUPER + U", sh("~/.config/hypr/scripts/hyprpwcenter-launch.sh"))
 
