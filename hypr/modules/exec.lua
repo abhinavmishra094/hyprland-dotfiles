@@ -1,9 +1,11 @@
 hl.on("hyprland.start", function()
   hl.exec_cmd("rm -f ~/.config/hypr/hyprland.conf")
-  hl.exec_cmd("dbus-update-activation-environment --systemd --all")
-  hl.exec_cmd("systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP HYPRLAND_INSTANCE_SIGNATURE SSH_AUTH_SOCK")
-  hl.exec_cmd("systemctl --user start gnome-keyring-daemon.service")
-  hl.exec_cmd("systemctl --user start hyprland-session.target")
+  -- Chained so session services never start before the environment (notably
+  -- HYPRLAND_INSTANCE_SIGNATURE) is imported. exec_cmd does not wait.
+  hl.exec_cmd("dbus-update-activation-environment --systemd --all;"
+    .. " systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP HYPRLAND_INSTANCE_SIGNATURE SSH_AUTH_SOCK;"
+    .. " systemctl --user start gnome-keyring-daemon.service;"
+    .. " systemctl --user start hyprland-session.target")
   hl.exec_cmd("~/.config/hypr/xdg-portal-hyprland")
   hl.exec_cmd("wlsunset -S 9:00 -s 19:30")
   hl.exec_cmd("awww-daemon")

@@ -4,8 +4,15 @@ Documentation=https://quickshell.org/
 PartOf=graphical-session.target
 After=graphical-session.target
 Requisite=graphical-session.target
+# Keep retrying until Hyprland has exported its environment (see below).
+StartLimitIntervalSec=0
 
 [Service]
+# Quickshell reads HYPRLAND_INSTANCE_SIGNATURE once at start. If it is started
+# before Hyprland imports it (e.g. restarted right after Hyprland restarts),
+# every dispatch fails with ServerNotFoundError and the bar cannot switch
+# workspaces. Wait for a signature whose socket actually exists.
+ExecStartPre=/bin/sh -c 'test -n "$HYPRLAND_INSTANCE_SIGNATURE" && test -S "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock"'
 ExecStart=/usr/bin/quickshell --path %h/.config/quickshell
 Restart=on-failure
 RestartSec=1
