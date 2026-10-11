@@ -80,7 +80,7 @@ Singleton {
     // Capture is what the capture key does: the photo is taken at once, so
     // whatever the island has open is in it.
     readonly property var buttonIds: ["launcher", "overview", "controls", "capture",
-        "appearance", "notes", "board", "games", "keys", "packages", "settings", "session"]
+        "appearance", "notes", "board", "games", "keys", "packages", "settings", "session", "lock", "kill"]
 
     readonly property var buttons: {
         const out = {}
@@ -92,6 +92,19 @@ Singleton {
             if (id === "capture") {
                 out[id] = { name: "Capture", glyph: "󰹑",
                             action: () => CaptureService.open("", "", "", 0) }
+                continue
+            }
+            // The same as the lock key (CTRL + ALT + L in hypr/modules/keybinds.lua).
+            if (id === "lock") {
+                out[id] = { name: "Lock", glyph: "󰌾",
+                            action: () => Quickshell.execDetached(["hyprlock"]) }
+                continue
+            }
+            // Turns the pointer into a kill cursor: the next window clicked is
+            // killed, Escape cancels.
+            if (id === "kill") {
+                out[id] = { name: "Kill window", glyph: "󰚌",
+                            action: () => Quickshell.execDetached(["hyprctl", "kill"]) }
                 continue
             }
             const door = ControlsService.door(id)
