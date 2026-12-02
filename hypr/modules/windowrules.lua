@@ -112,6 +112,14 @@ hl.window_rule({
   match = { class = "^(hyprpwcenter)$" },
 })
 
+-- Insta360 Studio under Wine keeps its own idea of the window origin, so a
+-- tiled window gets pointer coordinates offset from where it is drawn.
+hl.window_rule({
+  name = "insta360-studio",
+  float = true,
+  match = { class = "^(insta360 studio\\.exe)$" },
+})
+
 hl.window_rule({
   name = "quickshell-appearance-library",
   float = true,

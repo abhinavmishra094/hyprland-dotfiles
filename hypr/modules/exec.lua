@@ -8,7 +8,7 @@ hl.on("hyprland.start", function()
     .. " systemctl --user start hyprland-session.target")
   hl.exec_cmd("~/.config/hypr/xdg-portal-hyprland")
   hl.exec_cmd("wlsunset -S 9:00 -s 19:30")
-  hl.exec_cmd("awww-daemon")
+  hl.exec_cmd("systemctl --user start awww-wallpaper.service")
   -- The wallpaper is restored by Quickshell (WallpaperService), which also
   -- keeps the theme in step; waypaper --restore would paint over it.
   hl.exec_cmd("hyprlock")
