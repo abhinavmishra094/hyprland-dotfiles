@@ -119,3 +119,15 @@ cisco-vpn/*
 
 /mpv/impasto.conf
 /autostart/solaar.desktop
+
+# Runtime state, logs, caches and app-made backups
+__pycache__/
+*.before-*
+/cava/
+/openlogi/*.lock
+/openlogi/*.claim
+/openlogi/*.backup.*
+/openlogi/*.bak
+/sunshine/*.log
+/sunshine/*.log.*
+/sunshine/portal_token
