@@ -19,13 +19,20 @@ OFFICIAL_PACKAGES=(
   bluez-utils
   bitwarden
   blueman
+  breeze-icons
+  brightnessctl
+  btop
+  cantarell-fonts
   cava
   copyq
+  ddcutil
   curl
   dunst
   ffmpeg
   fastfetch
   flatpak
+  ghostty
+  alacritty
   gtk3
   gtk4
   gnome-keyring
@@ -38,20 +45,26 @@ OFFICIAL_PACKAGES=(
   hyprlauncher
   hyprpwcenter
   hyprpicker
+  hyprsunset
   imagemagick
   imv
+  inter-font
   jq
   kate
+  kconfig
   kitty
   krusader
   libnotify
   mako
   matugen
+  mpv
+  neovim
   networkmanager
   network-manager-applet
   noto-fonts-emoji
   nwg-look
   otf-font-awesome
+  pacman-contrib
   openrgb
   papirus-icon-theme
   pavucontrol
@@ -74,11 +87,13 @@ OFFICIAL_PACKAGES=(
   swaylock
   swayosd
   tesseract
+  tesseract-data-eng
   thunar
   ttf-cascadia-code-nerd
   ttf-jetbrains-mono-nerd
   upower
   wayland-protocols
+  wf-recorder
   wayvnc
   wireplumber
   wl-clipboard
@@ -90,14 +105,16 @@ OFFICIAL_PACKAGES=(
   xdg-desktop-portal-hyprland
   xdg-user-dirs
   xdg-utils
+  xfconf
   xorg-xwayland
+  yazi
+  zenity
 )
 
 AUR_PACKAGES=(
   ferdium-bin
   grimblast-git
   sunshine
-  waypaper
   wlogout
 )
 
@@ -120,10 +137,11 @@ CONFIG_DIRS=(
   wofi
   kitty
   matugen
+  mpv
+  nvim
   qt5ct
   qt6ct
   nwg-look
-  waypaper
   wayvnc
   wlogout
   xdg-desktop-portal
@@ -133,8 +151,8 @@ CONFIG_FILES=(
   mimeapps.list
   autostart/com.github.hluk.copyq.desktop
   autostart/ferdium.desktop
-  autostart/OpenRGB.desktop
   kdeglobals
+  systemd/user/awww-wallpaper.service
   systemd/user/hyprland-session.target
   systemd/user/quickshell.service
   systemd/user/sunshine.service
@@ -291,8 +309,9 @@ setup_systemd_user() {
   log "Reloading user systemd units"
   systemctl --user daemon-reload
 
-  log "Enabling Quickshell, keyring and idle services"
-  systemctl --user enable gnome-keyring-daemon.socket hypridle.service quickshell.service >/dev/null
+  log "Enabling Quickshell, wallpaper, keyring and idle services"
+  systemctl --user enable gnome-keyring-daemon.socket hypridle.service \
+    quickshell.service awww-wallpaper.service >/dev/null
 }
 
 setup_system_services() {
@@ -316,17 +335,11 @@ setup_flatpak_theming() {
 }
 
 apply_initial_theme() {
-  local wallpaper
-
-  command -v matugen >/dev/null 2>&1 || return 0
-
-  wallpaper="$HOME/Pictures/674256.png"
-  if [[ -f "$wallpaper" ]]; then
-    log "Generating initial matugen theme from $wallpaper"
-    matugen image "$wallpaper" || warn "matugen failed to generate colors from $wallpaper"
-  else
-    warn "Wallpaper $wallpaper was not found, skipping initial matugen generation"
-  fi
+  # Quickshell owns the wallpaper and the palette: on first start it restores
+  # the last wallpaper (or none), and the Appearance panel (Super+Shift+W,
+  # Super+Shift+T) writes every app theme from there.
+  mkdir -p "$HOME/Pictures"
+  log "Pick a wallpaper and theme with Super+Shift+W / Super+Shift+T after logging in"
 }
 
 main() {
