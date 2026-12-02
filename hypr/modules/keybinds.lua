@@ -41,8 +41,8 @@ bind("F10", sh("/home/abhinav/.local/bin/qwen-ptt toggle"), {
 bind("SUPER + I", sh("hyprsettings"))
 bind("SUPER + U", sh("~/.config/hypr/scripts/hyprpwcenter-launch.sh"))
 
-bind("SUPER + SHIFT + T", sh("/home/abhinav/.local/bin/matugen-theme-gui"))
-bind("SUPER + SHIFT + W", sh("/home/abhinav/.local/bin/waypaper"))
+bind("SUPER + SHIFT + T", hl.dsp.global("quickshell:palette"))
+bind("SUPER + SHIFT + W", hl.dsp.global("quickshell:appearance"))
 
 local screenshot_area = "~/.config/hypr/scripts/screenshot-area.sh"
 bind("SUPER + SHIFT + S", sh(screenshot_area))

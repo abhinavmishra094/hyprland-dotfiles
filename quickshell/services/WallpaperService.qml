@@ -20,6 +20,12 @@ QtObject {
     id: root
 
     signal applied(string path)
+    signal browseRequested(bool themes)
+
+    property string pendingWallpaper: ""
+    property string error: ""
+    readonly property bool applying: applyProcess.running
+    property bool rescanPending: false
 
     readonly property string script: Quickshell.shellPath("scripts/theme_manager.py")
 
@@ -27,10 +33,19 @@ QtObject {
     property string currentWallpaper: ""
     property bool scanning: false
 
+    // Folder the wallpapers come from; empty means the defaults.
+    property string folder: ""
+
     readonly property Process scanProcess: Process {
         command: [root.script, "list-wallpapers"]
         running: true
-        onExited: root.scanning = false
+        onExited: {
+            root.scanning = false
+            if (root.rescanPending) {
+                root.rescanPending = false
+                Qt.callLater(root.scan)
+            }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 const list = root.parseJson(text)
@@ -45,18 +60,49 @@ QtObject {
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
-                if (text.trim() !== "")
+                if (root.currentWallpaper === "" && !root.applying && text.trim() !== "")
                     root.currentWallpaper = text.trim()
+            }
+        }
+    }
+
+    readonly property Process folderProcess: Process {
+        command: [root.script, "get-folder"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: root.folder = text.trim()
+        }
+    }
+
+    readonly property Process setFolderProcess: Process {
+        onExited: {
+            root.folderProcess.running = true
+            root.scan()
+        }
+    }
+
+    readonly property Process pickProcess: Process {
+        command: ["zenity", "--file-selection", "--directory",
+                  "--title=Wallpaper folder",
+                  `--filename=${root.folder !== "" ? root.folder : Quickshell.env("HOME") + "/Pictures"}/`]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const chosen = text.trim()
+                if (chosen !== "")
+                    root.setFolder(chosen)
             }
         }
     }
 
     readonly property Process applyProcess: Process {
         onExited: exitCode => {
-            if (exitCode === 0)
+            if (exitCode === 0) {
+                root.currentWallpaper = root.pendingWallpaper
                 root.applied(root.currentWallpaper)
-            else
-                console.warn("Could not apply wallpaper:", root.currentWallpaper)
+            } else {
+                root.error = "Could not apply wallpaper. Check that awww is running."
+            }
+            root.pendingWallpaper = ""
         }
     }
 
@@ -118,7 +164,21 @@ QtObject {
         }
     }
 
+    function chooseFolder(): void {
+        root.pickProcess.running = true
+    }
+
+    // An empty path goes back to the default folders.
+    function setFolder(path: string): void {
+        root.setFolderProcess.command = [root.script, "set-folder", path]
+        root.setFolderProcess.running = true
+    }
+
     function scan(): void {
+        if (root.scanProcess.running) {
+            root.rescanPending = true
+            return
+        }
         root.scanning = true
         root.scanProcess.running = true
     }
@@ -147,9 +207,10 @@ QtObject {
     }
 
     function apply(path: string): void {
-        if (!path)
+        if (!path || root.applying)
             return
-        root.currentWallpaper = path
+        root.error = ""
+        root.pendingWallpaper = path
         root.applyProcess.command = [root.script, "set-wallpaper", path,
                                      root.transitionType(SettingsService.wallpaperTransition)]
         root.applyProcess.running = true

@@ -31,8 +31,10 @@ Item {
     property real centreScale: 1.25
     property int gap: 12
 
-    // Tiles further than this from the centre are not drawn.
-    property real reach: 3
+    // Tiles further than this from the centre are not drawn: as many as fit
+    // the strip's width, and never fewer than two either side.
+    property real reach: Math.max(3,
+        1 + (root.width / 2 + root.tileWidth / 2 - root.firstStep) / root.stride)
 
     // The centre tile was clicked, or Enter was pressed.
     signal activated(int index)

@@ -100,8 +100,9 @@ Rectangle {
     })
 
     // One panel under two names (its two strips), so switching between them
-    // slides instead of rebuilding. Fits five strip tiles and the large one.
-    readonly property var appearanceSize: ({ width: 940, height: 196 })
+    // slides instead of rebuilding. As wide as the bar allows, to show as many
+    // strip tiles as possible.
+    readonly property var appearanceSize: ({ width: 1560, height: 196 })
 
     // A module's detail, sized from the catalogue.
     readonly property var moduleSize: ModuleService.openSize(ModuleService.openId)

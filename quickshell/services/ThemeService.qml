@@ -59,11 +59,22 @@ QtObject {
 
     readonly property Process extractProcess: Process {
         command: [root.script, "extract-colors"]
+        onExited: {
+            if (root.extractPending) {
+                root.extractPending = false
+                Qt.callLater(root.reloadAdaptiveColors)
+            }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 const colors = root.parseJson(text, "wallpaper colours")
-                if (!colors)
+                if (root.extractPending)
                     return
+                if (!colors) {
+                    if (root.activeId === "adaptive")
+                        root.applyError = "Choose a wallpaper to generate an adaptive theme."
+                    return
+                }
                 root.dynamicColors = colors
                 if (root.activeId === "adaptive") {
                     Theme.apply(colors, root.adaptiveTheme.name)
@@ -73,9 +84,35 @@ QtObject {
         }
     }
 
-    readonly property Process persistProcess: Process {}
+    property var pendingPalette: null
+    property string pendingTheme: ""
+    property string applyError: ""
+    readonly property bool applying: terminalProcess.running || persistProcess.running
 
-    readonly property Process terminalProcess: Process {}
+    readonly property Process persistProcess: Process {
+        onExited: code => {
+            if (code !== 0)
+                root.applyError = "Could not save the selected theme."
+            if (root.pendingTheme !== "")
+                Qt.callLater(root.persistTheme)
+        }
+    }
+
+    function persistTheme(): void {
+        if (root.persistProcess.running || root.pendingTheme === "")
+            return
+        root.persistProcess.command = [root.script, "set-theme", root.pendingTheme]
+        root.pendingTheme = ""
+        root.persistProcess.running = true
+    }
+
+    readonly property Process terminalProcess: Process {
+        onExited: code => {
+            root.applyError = code === 0 ? "" : "Some applications could not be updated."
+            if (root.pendingPalette)
+                Qt.callLater(root.flushPalette)
+        }
+    }
 
     // ── FONT ────────────────────────────────────────────────────────────────
     //
@@ -157,8 +194,17 @@ QtObject {
     function pushTerminal(colors: var): void {
         if (!colors)
             return
+        root.pendingPalette = colors
+        root.flushPalette()
+    }
+
+    function flushPalette(): void {
+        if (root.terminalProcess.running || !root.pendingPalette)
+            return
+        root.applyError = ""
         root.terminalProcess.command = [root.script, "push-terminal-palette",
-                                        JSON.stringify(colors)]
+                                        JSON.stringify(root.pendingPalette)]
+        root.pendingPalette = null
         root.terminalProcess.running = true
     }
 
@@ -173,11 +219,18 @@ QtObject {
         }
     }
 
+    property bool extractPending: false
+
     function reloadAdaptiveColors(): void {
-        root.extractProcess.running = true
+        if (root.extractProcess.running)
+            root.extractPending = true
+        else
+            root.extractProcess.running = true
     }
 
     function setTheme(themeId: string, persist = true): void {
+        if (!root.availableThemes.some(entry => entry.id === themeId))
+            return
         root.activeId = themeId
         Theme.activeId = themeId
 
@@ -199,8 +252,8 @@ QtObject {
         }
 
         if (persist) {
-            root.persistProcess.command = [root.script, "set-theme", themeId]
-            root.persistProcess.running = true
+            root.pendingTheme = themeId
+            root.persistTheme()
         }
     }
 }

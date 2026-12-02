@@ -34,16 +34,28 @@ FocusScope {
     property string page: "wallpaper"
     readonly property bool onPalette: root.page === "palette"
 
+    property int quickLimit: 10
+    readonly property var quickWallpapers: {
+        // A window of the folder centred on the applied wallpaper, so the
+        // strip has neighbours on both sides instead of opening half empty.
+        const entries = WallpaperService.wallpapers
+        const limit = Math.min(root.quickLimit, entries.length)
+        const applied = entries.findIndex(entry => entry.path === WallpaperService.currentWallpaper)
+        const start = applied < 0 ? 0
+            : Math.max(0, Math.min(applied - Math.floor(limit / 2), entries.length - limit))
+        return entries.slice(start, start + limit)
+    }
+
     readonly property int gap: 12
     readonly property int tileWidth: 160
     readonly property int tileHeight: 100
     readonly property real centreScale: 1.25
     readonly property int daub: 12
-    readonly property int loadReach: 8
+    readonly property int loadReach: Math.ceil(wallpapers.reach) + 3
 
     readonly property Carousel strip: root.onPalette ? palettes : wallpapers
 
-    readonly property var centredWallpaper: WallpaperService.wallpapers[wallpapers.current] ?? null
+    readonly property var centredWallpaper: root.quickWallpapers[wallpapers.current] ?? null
     readonly property var centredPalette: ThemeService.availableThemes[palettes.current] ?? null
 
     Component.onCompleted: {
@@ -54,7 +66,7 @@ FocusScope {
     // Initial values for the strips' `current`, so they open on what is
     // applied instead of sliding there from the first tile. `settle` follows
     // the list when the scan returns a moment after opening.
-    readonly property int appliedWallpaper: Math.max(0, WallpaperService.wallpapers.findIndex(
+    readonly property int appliedWallpaper: Math.max(0, root.quickWallpapers.findIndex(
         entry => entry.path === WallpaperService.currentWallpaper))
     readonly property int activePalette: Math.max(0, ThemeService.availableThemes.findIndex(
         entry => entry.id === ThemeService.activeId))
@@ -66,8 +78,8 @@ FocusScope {
 
     Connections {
         target: WallpaperService
-        function onWallpapersChanged(): void { root.settle() }
-        function onCurrentWallpaperChanged(): void { root.settle() }
+        function onWallpapersChanged(): void { Qt.callLater(root.settle) }
+        function onCurrentWallpaperChanged(): void { Qt.callLater(root.settle) }
     }
 
     function apply(): void {
@@ -136,7 +148,7 @@ FocusScope {
                 y: root.onPalette ? -pages.height : 0
                 opacity: root.onPalette ? 0 : 1
                 current: root.appliedWallpaper
-                model: WallpaperService.wallpapers
+                model: root.quickWallpapers
                 tileWidth: root.tileWidth
                 tileHeight: root.tileHeight
                 centreScale: root.centreScale
@@ -169,7 +181,7 @@ FocusScope {
                         Image {
                             anchors.fill: parent
                             source: Math.abs(tile.distance) <= root.loadReach
-                                ? `file://${tile.modelData.path}` : ""
+                                ? DesktopService.urlOf(tile.modelData.path) : ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             sourceSize.width: 320
@@ -265,12 +277,37 @@ FocusScope {
             Text {
                 Layout.fillWidth: true
                 text: root.onPalette
-                    ? (root.centredPalette?.badge ?? "")
-                    : (root.centredWallpaper?.name ?? "")
+                    ? (ThemeService.applyError || (ThemeService.applying ? "Updating apps…" : root.centredPalette?.badge ?? ""))
+                    : (WallpaperService.error || (WallpaperService.applying ? "Applying…" : root.centredWallpaper?.name ?? ""))
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.textMuted
+            }
+
+            // Picks the folder the wallpapers come from; a right click goes
+            // back to the defaults.
+            Text {
+                visible: !root.onPalette
+                text: "󰉋"
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.fontSizeRegular
+                color: folder.containsMouse ? Theme.text : Theme.textMuted
+
+                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+                MouseArea {
+                    id: folder
+
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: mouse => mouse.button === Qt.RightButton
+                        ? WallpaperService.setFolder("")
+                        : WallpaperService.chooseFolder()
+                }
             }
 
             // Position in the strip; the tile's mark already shows what is
@@ -282,6 +319,38 @@ FocusScope {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.textMuted
+            }
+
+            Text {
+                visible: !root.onPalette
+                text: root.quickLimit === 10 ? "Show 20" : "Show 10"
+                color: Theme.text
+                font.pixelSize: Theme.fontSizeSmall
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.quickLimit = root.quickLimit === 10 ? 20 : 10
+                        if (wallpapers.current >= root.quickLimit)
+                            wallpapers.goTo(root.quickLimit - 1)
+                    }
+                }
+            }
+
+            Text {
+                text: root.onPalette ? "Browse themes" : "Browse wallpapers"
+                color: Theme.accent
+                font.pixelSize: Theme.fontSizeSmall
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        WallpaperService.browseRequested(root.onPalette)
+                        root.closed()
+                    }
+                }
             }
 
             // Switches strips with the pointer.

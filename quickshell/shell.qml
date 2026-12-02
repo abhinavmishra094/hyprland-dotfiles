@@ -210,6 +210,13 @@ ShellRoot {
         onPanelRequested: panel => root.island?.open(panel)
     }
 
+    AppearanceWindow { id: appearanceWindow }
+
+    Connections {
+        target: WallpaperService
+        function onBrowseRequested(themes: bool): void { appearanceWindow.open(themes) }
+    }
+
     // The control centre's gear. The island has already closed itself.
     Connections {
         target: root.island
@@ -518,11 +525,41 @@ ShellRoot {
     IpcHandler {
         target: "wallpaper"
 
+        function browse(): void {
+            appearanceWindow.open(false)
+        }
+
+        function themes(): void {
+            appearanceWindow.open(true)
+        }
+
         function set(path: string): string {
             if (!path)
                 return "usage: qs ipc call wallpaper set <path>"
             WallpaperService.apply(path)
             return path
+        }
+    }
+
+    // Same path as the Themes picker:
+    //   qs ipc call theme set nord
+    //   qs ipc call theme list
+    IpcHandler {
+        target: "theme"
+
+        function set(id: string): string {
+            if (!ThemeService.availableThemes.some(entry => entry.id === id))
+                return `unknown theme: ${id}`
+            ThemeService.setTheme(id)
+            return id
+        }
+
+        function current(): string {
+            return ThemeService.activeId
+        }
+
+        function list(): string {
+            return ThemeService.availableThemes.map(entry => entry.id).join("\n")
         }
     }
 

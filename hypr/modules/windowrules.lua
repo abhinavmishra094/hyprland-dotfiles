@@ -111,3 +111,19 @@ hl.window_rule({
   move = "(100%-740) 40",
   match = { class = "^(hyprpwcenter)$" },
 })
+
+hl.window_rule({
+  name = "quickshell-appearance-library",
+  float = true,
+  center = true,
+  match = { class = "^org\\.quickshell$", title = "^Appearance Library$" },
+})
+
+-- Apps (kitty in particular) remember being maximized and ask for it on every
+-- launch, covering everything else on the workspace. Ignore those requests so
+-- new windows tile; SUPER+F still toggles fullscreen on purpose.
+hl.window_rule({
+  name = "no-client-maximize",
+  suppress_event = "maximize",
+  match = { class = ".*" },
+})

@@ -22,6 +22,8 @@ program only reads its theme from its own config directory.
 import colorsys
 import configparser
 import glob
+from fcntl import flock, LOCK_EX
+from tempfile import NamedTemporaryFile
 from io import StringIO
 import json
 import os
@@ -100,6 +102,14 @@ GTK4_DIR = os.path.join(XDG_CONFIG_HOME, "gtk-4.0")
 GTK2_RC_FILE = os.path.expanduser("~/.gtkrc-2.0.mine")
 GTK3_CSS_FILE = os.path.join(GTK3_DIR, "gtk.css")
 GTK4_CSS_FILE = os.path.join(GTK4_DIR, "gtk.css")
+
+# GTK3 reads the user gtk.css once at startup, but reloads its *theme* every
+# time the theme name changes. So the GTK3 palette lives in a real theme, in
+# two identical slots, and each push writes the idle slot and switches to it:
+# running GTK3 windows repaint without a restart.
+GTK_THEMES_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or
+                              os.path.expanduser("~/.local/share"), "themes")
+GTK_THEME_SLOTS = ("Impasto-A", "Impasto-B")
 
 # GTK windows: the palette's background is the window ground and its surface
 # is anything raised (header bars, popovers, sidebars). The island's black is
@@ -410,7 +420,7 @@ CURRENT_WALLPAPER_LINK = os.path.join(STATE_DIR, "current-wallpaper")
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 
-DEFAULT_STATE = {"activeTheme": "adaptive", "currentWallpaper": ""}
+DEFAULT_STATE = {"activeTheme": "adaptive", "currentWallpaper": "", "wallpaperFolder": ""}
 
 # Fallback accent when an image yields nothing usable.
 NEUTRAL_ACCENT = {"hex": "#89B4FA", "r": 137, "g": 180, "b": 250}
@@ -428,13 +438,15 @@ def load_state():
         return dict(DEFAULT_STATE)
 
 
-def save_state(state):
+def update_state(**changes):
     ensure_state_dir()
-    try:
-        with open(STATE_FILE, "w", encoding="utf-8") as handle:
+    with open(STATE_FILE + ".lock", "a", encoding="utf-8") as lock:
+        flock(lock, LOCK_EX)
+        state = {**load_state(), **changes}
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=STATE_DIR,
+                                delete=False) as handle:
             json.dump(state, handle, indent=2)
-    except OSError as error:
-        sys.stderr.write(f"Cannot save state: {error}\n")
+        os.replace(handle.name, STATE_FILE)
 
 
 def get_current_wallpaper():
@@ -458,23 +470,34 @@ def get_current_wallpaper():
 def list_wallpapers():
     entries = []
     seen = set()
-    # Impasto's managed directory remains first.  Also discover the standard
-    # user Pictures directory so an existing wallpaper collection works before
-    # anything has been imported into ~/.local/share/wallpapers.
-    directories = (WALLPAPERS_DIR, os.path.expanduser("~/Pictures"))
+    # A folder picked in the appearance panel replaces the defaults and is
+    # searched recursively.  Otherwise Impasto's managed directory comes
+    # first, then the standard user Pictures directory so an existing
+    # collection works before anything has been imported.
+    chosen = load_state().get("wallpaperFolder") or ""
+    if chosen and os.path.isdir(chosen):
+        directories = (chosen,)
+        recurse = True
+    else:
+        directories = (WALLPAPERS_DIR, os.path.expanduser("~/Pictures"))
+        recurse = False
     for directory in directories:
         if not os.path.isdir(directory):
             continue
-        for name in sorted(os.listdir(directory)):
-            if name.startswith("."):
-                continue
-            path = os.path.join(directory, name)
-            real_path = os.path.realpath(path)
-            if (os.path.isfile(path)
-                    and name.lower().endswith(IMAGE_EXTENSIONS)
-                    and real_path not in seen):
-                entries.append({"name": pretty_name(name), "path": path})
-                seen.add(real_path)
+        for root, subdirs, names in os.walk(directory):
+            subdirs[:] = sorted(name for name in subdirs if not name.startswith("."))
+            for name in sorted(names):
+                if name.startswith("."):
+                    continue
+                path = os.path.join(root, name)
+                real_path = os.path.realpath(path)
+                if (name.lower().endswith(IMAGE_EXTENSIONS)
+                        and os.path.isfile(path)
+                        and real_path not in seen):
+                    entries.append({"name": pretty_name(name), "path": path})
+                    seen.add(real_path)
+            if not recurse:
+                break
     return entries
 
 
@@ -584,7 +607,7 @@ def build_terminal_palette(colors):
     ]
     background = terminal_background(colors)
     lines.append(f"background {background}")
-    lines.append(f"foreground {colors['text']}")
+    lines.append(f"foreground {lift(colors['text'], MIN_CONTRAST, background)}")
     lines.append(f"cursor {lift(colors['accent'], MIN_CONTRAST, background)}")
 
     # ANSI 0 is the background itself. It is only ever used as a fill (text in
@@ -644,7 +667,8 @@ def terminal_colors(colors):
     bright = [mix(colors["textMuted"], background, TERMINAL_DIM)] + [
         bright_by_slot.get(f"color{index}", brighten(colors["accentHover"], background))
         for index in range(9, 16)]
-    return background, colors["text"], normal, bright
+    # A light palette's text is dark; the terminal ground never is.
+    return background, lift(colors["text"], MIN_CONTRAST, background), normal, bright
 
 
 def write_terminal_themes(colors):
@@ -685,6 +709,10 @@ def write_terminal_themes(colors):
         except OSError as error:
             sys.stderr.write(f"Cannot write {path}: {error}\n")
 
+    # Ghostty reloads its configuration, theme included, on SIGUSR2.
+    if shutil.which("pkill"):
+        subprocess.run(["pkill", "-USR2", "-x", "ghostty"], capture_output=True)
+
     # Preserve the existing Zed theme's syntax map while replacing its shared
     # UI and embedded-terminal colours.
     for zed_file in (ZED_THEME_FILE, ZED_STATIC_THEME_FILE):
@@ -710,6 +738,58 @@ def write_terminal_themes(colors):
                     handle.write("\n")
         except (OSError, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
             sys.stderr.write(f"Cannot update Zed theme {zed_file}: {error}\n")
+
+
+def write_app_palettes(colors):
+    """Generate native theme files for mpv, OBS Studio and Vivaldi."""
+    mpv_dir = os.path.join(XDG_CONFIG_HOME, "mpv")
+    if os.path.isfile(os.path.join(mpv_dir, "mpv.conf")):
+        with open(os.path.join(mpv_dir, "impasto.conf"), "w", encoding="utf-8") as handle:
+            handle.write(f'osd-color="{colors["text"]}"\n'
+                         f'osd-outline-color="{colors["background"]}"\n'
+                         f'osd-selected-color="{colors["accent"]}"\n')
+
+    obs_colors = {
+        "bg_window": colors["surface"], "bg_base": colors["background"],
+        "bg_preview": colors["background"], "text": colors["text"],
+        "primary": colors["accent"], "primary_light": colors["accentHover"],
+        "primary_dark": colors["surfaceHover"], "border_color": colors["border"],
+        "input_bg": colors["surfaceHover"], "input_bg_hover": colors["surface"],
+        "list_item_bg_selected": colors["surfaceHover"],
+    }
+    dark = str(luminance(*hex_to_rgb(colors["background"])) <= GTK_LIGHT_ABOVE).lower()
+    obs_theme = (
+        "@OBSThemeMeta {\n"
+        "    name: 'Impasto';\n"
+        "    id: 'com.obsproject.Yami.Impasto';\n"
+        "    extends: 'com.obsproject.Yami';\n"
+        f"    dark: '{dark}';\n"
+        "}\n\n@OBSThemeVars {\n"
+        + "".join(f"    --{name}: {value};\n" for name, value in obs_colors.items())
+        + "}\n"
+    )
+    flatpak_obs = os.path.expanduser("~/.var/app/com.obsproject.Studio/config/obs-studio")
+    for directory in (os.path.join(XDG_CONFIG_HOME, "obs-studio"), flatpak_obs):
+        if os.path.isdir(directory):
+            themes = os.path.join(directory, "themes")
+            os.makedirs(themes, exist_ok=True)
+            with open(os.path.join(themes, "Impasto.ovt"), "w", encoding="utf-8") as handle:
+                handle.write(obs_theme)
+
+    vivaldi = os.path.join(XDG_CONFIG_HOME, "vivaldi", "custom-css")
+    if os.path.isdir(vivaldi):
+        with open(os.path.join(vivaldi, "impasto.css"), "w", encoding="utf-8") as handle:
+            handle.write(
+                "#browser {\n"
+                f'  --colorBg: {colors["background"]};\n'
+                f'  --colorBgLight: {colors["surface"]};\n'
+                f'  --colorFg: {colors["text"]};\n'
+                f'  --colorAccentBg: {colors["accent"]};\n'
+                f'  --colorAccentFg: {colors["accentText"]};\n'
+                f'  --colorHighlightBg: {colors["accent"]};\n'
+                f'  --colorHighlightFg: {colors["accentText"]};\n'
+                "}\n"
+            )
 
 
 def write_greetings(colors):
@@ -1458,27 +1538,95 @@ def build_gtk2_rc(colors):
     """)
 
 
-def write_gtk_theme(colors):
-    """Write GTK2, GTK3 and GTK4 theme overrides.
+def atomic_write(path, contents):
+    """Write through a temporary file and rename it into place.
 
-    Not guarded on a binary (there is no `gtk` command); the symlink check
-    still applies. GTK reads gtk.css once, so only newly started applications
-    pick it up.
+    Besides never leaving a truncated file, the rename is what directory
+    watchers (qt5ct/qt6ct) notice; an in-place write is not.
+    """
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    temporary = f"{path}.impasto-tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        handle.write(contents)
+    os.replace(temporary, path)
+
+
+def gsettings_get(schema, key):
+    if not shutil.which("gsettings"):
+        return ""
+    result = subprocess.run(["gsettings", "get", schema, key],
+                            capture_output=True, text=True)
+    return result.stdout.strip().strip("'") if result.returncode == 0 else ""
+
+
+def write_gtk3_live_theme(colors):
+    """Write the GTK3 palette into the idle theme slot and switch to it."""
+    palette_is_light = (luminance(*hex_to_rgb(colors["background"]))
+                        > GTK_LIGHT_ABOVE)
+    base = ("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css"
+            if palette_is_light else
+            "resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css")
+    sheet = f'@import url("{base}");\n\n' + build_gtk3_css(colors)
+
+    current = gsettings_get("org.gnome.desktop.interface", "gtk-theme")
+    slot = GTK_THEME_SLOTS[1] if current == GTK_THEME_SLOTS[0] else GTK_THEME_SLOTS[0]
+    root = os.path.join(GTK_THEMES_DIR, slot)
+    try:
+        for name in ("gtk.css", "gtk-dark.css"):
+            atomic_write(os.path.join(root, "gtk-3.0", name), sheet)
+        atomic_write(os.path.join(root, "index.theme"),
+                     "[Desktop Entry]\nType=X-GNOME-Metatheme\n"
+                     f"Name={slot}\nComment=Generated by theme_manager.py\n")
+    except OSError as error:
+        sys.stderr.write(f"Cannot write GTK3 theme: {error}\n")
+        return
+
+    # The user sheet loads above any theme, so whatever it held when an app
+    # started would pin that app to the old colours. It only keeps a pointer.
+    try:
+        atomic_write(GTK3_CSS_FILE,
+                     "/* The palette lives in the Impasto-A/B GTK theme, "
+                     "written by theme_manager.py. */\n")
+    except OSError as error:
+        sys.stderr.write(f"Cannot write {GTK3_CSS_FILE}: {error}\n")
+
+    settings_ini = os.path.join(GTK3_DIR, "settings.ini")
+    if os.path.isfile(settings_ini) and not os.path.islink(settings_ini):
+        with open(settings_ini, encoding="utf-8") as handle:
+            text = handle.read()
+        updated = re.sub(r"^gtk-theme-name=.*$", f"gtk-theme-name={slot}",
+                         text, flags=re.M)
+        if updated != text:
+            atomic_write(settings_ini, updated)
+
+    if shutil.which("gsettings"):
+        result = subprocess.run(["gsettings", "set", "org.gnome.desktop.interface",
+                                 "gtk-theme", slot], capture_output=True, text=True)
+        if result.returncode != 0:
+            sys.stderr.write(f"Cannot switch GTK theme: {result.stderr.strip()}\n")
+
+
+def write_gtk_theme(colors):
+    """Write GTK2 and GTK4 overrides, and the live-switching GTK3 theme.
+
+    GTK4/libadwaita applications read gtk-4.0/gtk.css once and ignore theme
+    names, so they only change colour on their next start.
     """
     for root, path, build in ((GTK2_DIR, GTK2_RC_FILE, build_gtk2_rc),
-                              (GTK4_DIR, GTK4_CSS_FILE, build_gtk4_css),
-                              (GTK3_DIR, GTK3_CSS_FILE, build_gtk3_css)):
+                              (GTK4_DIR, GTK4_CSS_FILE, build_gtk4_css)):
         if os.path.islink(root):
             sys.stderr.write(f"{root} is a symlink, so GTK's colours are "
                              f"not written: run `./setup sync`, which "
                              f"makes it a real directory\n")
             continue
         try:
-            os.makedirs(root, exist_ok=True)
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(build(colors))
+            atomic_write(path, build(colors))
         except OSError as error:
             sys.stderr.write(f"Cannot write {path}: {error}\n")
+    if os.path.islink(GTK3_DIR):
+        sys.stderr.write(f"{GTK3_DIR} is a symlink; GTK3 colours not written\n")
+    else:
+        write_gtk3_live_theme(colors)
 
 
 def icon_source_root():
@@ -1905,23 +2053,29 @@ def write_kde_colors(colors):
         os.replace(temporary, KDEGLOBALS_FILE)
     except OSError as error:
         sys.stderr.write(f"Cannot write kdeglobals: {error}\n")
+        return
+    # KDE applications re-read their colour scheme on this signal.
+    if shutil.which("dbus-send"):
+        subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
+                        "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"],
+                       capture_output=True)
 
 
 def write_qtct_theme(colors, colors_file, config_file, generation):
     """Write one qt5ct/qt6ct colour scheme and config.
 
-    Only newly started Qt applications pick up the change: qtct's directory
-    watcher does not repaint windows that are already open. Generate the files
+    qtct watches its config directory, so the atomic config write repaints
+    Qt applications that are already open. Generate the files
     even when the corresponding control panel is not installed, so a later
     install still inherits the active palette.
     """
     roles = QT_ROLES if generation == 6 else QT_ROLES[:-1]
+    # Colours first, config last: qtct watches its directory, and the
+    # config's rename is what makes running Qt applications reload.
     for path, contents in ((colors_file, build_qt_colors(colors, roles)),
                            (config_file, build_qtct_config(colors_file, generation))):
         try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(contents)
+            atomic_write(path, contents)
         except OSError as error:
             sys.stderr.write(f"Cannot write {os.path.basename(path)}: {error}\n")
 
@@ -1976,6 +2130,7 @@ def ensure_flatpak_theme_access(colors):
                "--filesystem=xdg-config/qt5ct:ro",
                "--filesystem=xdg-config/qt6ct:ro",
                "--filesystem=xdg-config/kdeglobals:ro",
+               "--filesystem=xdg-data/themes:ro",
                f"--filesystem={GTK2_RC_FILE}:ro",
                f"--env=GTK_APPLICATION_PREFER_DARK_THEME={int(not palette_is_light)}"]
     result = subprocess.run(command, capture_output=True, text=True)
@@ -4047,21 +4202,21 @@ def set_wallpaper(image_path, transition="wipe"):
         sys.stderr.write(f"Wallpaper not found: {image_path}\n")
         return False
 
-    if shutil.which("awww"):
-        if transition not in WALLPAPER_TRANSITIONS:
-            transition = "wipe"
-        command = ["awww", "img", image_path, "--transition-type", transition,
-                   "--transition-duration", "1"]
-        try:
-            subprocess.run(command, capture_output=True, timeout=15)
-        except (OSError, subprocess.SubprocessError) as error:
-            sys.stderr.write(f"awww failed: {error}\n")
+    if transition not in WALLPAPER_TRANSITIONS:
+        transition = "wipe"
+    command = ["awww", "img", image_path, "--transition-type", transition,
+               "--transition-duration", "1"]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        if result.returncode:
+            sys.stderr.write(f"awww failed: {result.stderr.strip()}\n")
+            return False
+    except (OSError, subprocess.SubprocessError) as error:
+        sys.stderr.write(f"awww failed: {error}\n")
+        return False
 
-    state = load_state()
-    state["currentWallpaper"] = image_path
-    save_state(state)
+    update_state(currentWallpaper=image_path)
     link_current_wallpaper(image_path)
-    extract_colors(image_path)
     return True
 
 
@@ -4109,13 +4264,11 @@ def restore_wallpaper():
 
 
 def set_theme(theme_id):
-    state = load_state()
-    state["activeTheme"] = theme_id
-    save_state(state)
+    update_state(activeTheme=theme_id)
 
 
 def main():
-    actions = ("list-wallpapers | get-current | get-state | set-wallpaper <path> [transition] | "
+    actions = ("list-wallpapers | get-current | get-folder | set-folder [dir] | get-state | set-wallpaper <path> [transition] | "
                "restore | extract-colors [path] | set-theme <id> | "
                "push-terminal-palette <json> | push-terminal-font <family> | "
                "apply-vscodium [json] | apply-thunar | apply-vesktop")
@@ -4130,6 +4283,12 @@ def main():
         print(json.dumps(list_wallpapers()))
     elif action == "get-current":
         print(get_current_wallpaper())
+    elif action == "get-folder":
+        print(load_state().get("wallpaperFolder") or "")
+    elif action == "set-folder":
+        if argument and not os.path.isdir(argument):
+            sys.exit(f"Wallpaper folder not found: {argument}")
+        update_state(wallpaperFolder=argument or "")
     elif action == "get-state":
         state = load_state()
         state["currentWallpaper"] = get_current_wallpaper()
@@ -4165,6 +4324,7 @@ def main():
         update_vscodium_settings(vscodium_palette_settings(colors))
         write_zen_css(colors)
         refresh_spotify()
+        write_app_palettes(colors)
     elif action == "push-terminal-font" and argument:
         push_terminal_font(argument)
     elif action == "apply-vscodium":
