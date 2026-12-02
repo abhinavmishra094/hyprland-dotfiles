@@ -213,7 +213,7 @@ Item {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 20
-                visible: MediaService.seekable
+                visible: MediaService.hasDuration
 
                 readonly property real trackLeft: elapsedLabel.width + 10
                 readonly property real trackRight: seek.width - lengthLabel.width - 10

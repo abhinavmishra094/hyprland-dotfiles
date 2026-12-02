@@ -12,6 +12,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Io
 
 // The default adapter, flattened for the control centre.
 //
@@ -66,12 +67,109 @@ Singleton {
     readonly property var devices: {
         const listed = root.allDevices.filter(device => root.isNamed(device)
             || device.paired || device.connected || device.pairing)
-        // Connected first, then paired, then whatever else is in range.
+        const history = root.history
+        const seen = device => history[device.address] ?? { last: 0, count: 0 }
+        // The device used most recently (not counting what is connected now)
+        // leads; the rest follow by how often they have been connected.
+        let recent = ""
+        let recentAt = 0
+        for (const device of listed) {
+            const at = seen(device).last
+            if (!device.connected && at > recentAt) {
+                recent = device.address
+                recentAt = at
+            }
+        }
+        // Connected first, then the last used, then by connection count, then
+        // paired, then whatever else is in range.
         return listed.sort((a, b) => {
             if (a.connected !== b.connected) return a.connected ? -1 : 1
+            const ra = a.address === recent, rb = b.address === recent
+            if (ra !== rb) return ra ? -1 : 1
+            const ha = seen(a), hb = seen(b)
+            if (ha.count !== hb.count) return hb.count - ha.count
+            if (ha.last !== hb.last) return hb.last - ha.last
             if (a.paired !== b.paired) return a.paired ? -1 : 1
             return (a.name ?? "").localeCompare(b.name ?? "")
         })
+    }
+
+    // ── HISTORY ─────────────────────────────────────────────────────────────
+    //
+    // BlueZ keeps no record of when or how often a device was connected, so
+    // the shell remembers it: { address: { last: ms, count: n } }. `last` is
+    // refreshed on both connect and disconnect, so it means "last in use".
+    property var history: ({})
+    property bool historyLoaded: false
+    property var previousConnected: []
+
+    onConnectedDevicesChanged: root.recordConnections()
+
+    function recordConnections(): void {
+        if (!root.historyLoaded)
+            return
+        const now = Date.now()
+        const startup = root.previousConnected === null
+        const previous = root.previousConnected ?? []
+        const current = root.connectedDevices.map(device => device.address)
+        const next = Object.assign({}, root.history)
+        let changed = false
+        for (const address of current) {
+            if (previous.includes(address))
+                continue
+            const entry = next[address] ?? { last: 0, count: 0 }
+            // A device already connected when the shell starts is only counted
+            // if it has never been seen; otherwise every restart would count.
+            const fresh = !startup || !next[address]
+            next[address] = { last: now, count: entry.count + (fresh ? 1 : 0) }
+            changed = true
+        }
+        for (const address of previous) {
+            if (current.includes(address) || !next[address])
+                continue
+            next[address] = { last: now, count: next[address].count }
+            changed = true
+        }
+        root.previousConnected = current
+        if (changed) {
+            root.history = next
+            root.historySaver.restart()
+        }
+    }
+
+    readonly property Timer historySaver: Timer {
+        interval: 500
+        onTriggered: root.historyFile.setText(JSON.stringify(root.history, null, 2) + "\n")
+    }
+
+    readonly property FileView historyFile: FileView {
+        path: `${SettingsService.stateDirectory}/bluetooth-history.json`
+
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(text())
+                const clean = {}
+                for (const address in parsed) {
+                    const entry = parsed[address]
+                    if (entry && typeof entry === "object")
+                        clean[address] = { last: Number(entry.last) || 0, count: Number(entry.count) || 0 }
+                }
+                root.history = clean
+            } catch (error) {
+                console.warn("Cannot read the Bluetooth history:", error)
+            }
+            root.startHistory()
+        }
+        onLoadFailed: error => root.startHistory()
+    }
+
+    function startHistory(): void {
+        if (root.historyLoaded)
+            return
+        root.historyLoaded = true
+        // null marks "startup": devices already connected are not new events.
+        root.previousConnected = null
+        root.recordConnections()
     }
 
     // Everything else, shown in a collapsed second list.

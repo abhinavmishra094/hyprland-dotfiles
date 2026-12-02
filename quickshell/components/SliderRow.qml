@@ -60,6 +60,9 @@ Item {
         }
 
         RowLayout {
+            // Keep the icon's input area above the transparent drag slider.
+            // The rest of this row has no input handler, so track drags pass through.
+            z: 1
             anchors.fill: parent
             anchors.leftMargin: 13
             anchors.rightMargin: 14
@@ -74,6 +77,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     anchors.margins: -6
+                    enabled: root.available
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.iconClicked()
                 }

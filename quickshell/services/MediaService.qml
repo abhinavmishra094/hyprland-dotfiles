@@ -41,13 +41,21 @@ Singleton {
     readonly property bool canNext: root.available && root.active.canGoNext
     readonly property bool canPrevious: root.available && root.active.canGoPrevious
     readonly property bool canToggle: root.available && root.active.canTogglePlaying
-    readonly property bool canSeek: root.available && root.active.canSeek && root.length > 0
+    readonly property bool canSeek: root.seekable
 
-    // Seconds. Streams report no length, so `progress` stays at 0.
-    readonly property real length: root.available ? (root.active.length ?? 0) : 0
+    // MPRIS uses integer microseconds, exposed here in seconds. Some live
+    // streams report an int64-max sentinel instead of zero. Reject lengths
+    // whose microseconds cannot be represented safely, as well as invalid ones.
+    function normalizeDuration(seconds: real): real {
+        return Number.isFinite(seconds) && seconds > 0
+            && seconds <= Number.MAX_SAFE_INTEGER / 1000000 ? seconds : 0
+    }
+
+    readonly property real length: root.available ? root.normalizeDuration(root.active.length ?? 0) : 0
     readonly property real position: root.available ? (root.active.position ?? 0) : 0
-    readonly property bool seekable: root.length > 0
-    readonly property real progress: root.seekable
+    readonly property bool hasDuration: root.length > 0
+    readonly property bool seekable: root.available && root.active.canSeek && root.hasDuration
+    readonly property real progress: root.hasDuration
         ? Math.max(0, Math.min(1, root.position / root.length))
         : 0
 
@@ -58,7 +66,7 @@ Singleton {
     readonly property Timer positionTimer: Timer {
         interval: 1000
         repeat: true
-        running: root.watchers > 0 && root.playing && root.seekable
+        running: root.watchers > 0 && root.playing && root.hasDuration
         onTriggered: {
             if (root.available)
                 root.active.positionChanged()

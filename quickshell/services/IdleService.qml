@@ -32,10 +32,10 @@ Singleton {
         timeout: root.lockAfter * 60
         respectInhibitors: true
 
-        // `lock()` is a no-op when already locked.
+        // Match the Ctrl+Alt+L shortcut in hypr/modules/keybinds.lua.
         onIsIdleChanged: {
             if (lockWatch.isIdle)
-                LockService.lock()
+                Quickshell.execDetached(["hyprlock"])
         }
     }
 

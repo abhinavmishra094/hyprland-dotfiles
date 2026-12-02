@@ -47,6 +47,20 @@ Singleton {
 
     readonly property bool active: root.watchers > 0
 
+    property bool available: false
+
+    // Check once per shell load. A missing optional binary leaves the spectrum
+    // at rest instead of retrying every time a media view is opened.
+    readonly property Process availability: Process {
+        command: ["sh", "-c", "command -v cava >/dev/null 2>&1"]
+        running: true
+        onExited: (exitCode, exitStatus) => {
+            root.available = exitCode === 0
+            if (!root.available)
+                console.warn("Audio spectrum unavailable: install cava and reload the shell.")
+        }
+    }
+
     // Mean of the bars as a single level, for the player's ring chip. Raised
     // to 0.55 because cava reports linear amplitude and loudness is perceived
     // roughly logarithmically.
@@ -61,7 +75,7 @@ Singleton {
 
     readonly property Process process: Process {
         command: ["cava", "-p", Quickshell.shellPath("scripts/cava.conf")]
-        running: root.active
+        running: root.active && root.available
 
         stdout: SplitParser {
             splitMarker: "\n"

@@ -86,7 +86,22 @@ PanelWindow {
 
     // Computed rather than read from `island.x`, which comes from an anchor
     // resolved during layout and would lag a frame behind the width.
-    readonly property real islandLeft: (root.width - island.width) / 2
+    //
+    // Grouped, the island is nudged so the whole group (left side, island,
+    // right side) is centred on the screen rather than the island alone. The
+    // nudge is driven by the island's own width, so it fades out over the first
+    // stretch of growth on the island's clock and an open panel is centred.
+    property real clockWidth: island.width
+    Binding on clockWidth {
+        when: !island.expanded && island.settled
+        value: island.width
+        restoreMode: Binding.RestoreNone
+    }
+    readonly property real groupShift: root.grouped
+        ? (leftZone.width - rightZone.width) / 2
+            * (1 - Math.max(0, Math.min(1, (island.width - root.clockWidth) / 300)))
+        : 0
+    readonly property real islandLeft: (root.width - island.width) / 2 + root.groupShift
     readonly property real islandRight: root.islandLeft + island.width
 
     // ── ONE CAPSULE ─────────────────────────────────────────────────────────
@@ -454,7 +469,7 @@ PanelWindow {
             active: root.live
             hosted: root.unified
             roomForPanel: root.panelRoom
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: root.islandLeft
             anchors.top: parent.top
             anchors.topMargin: root.islandTopMargin
 

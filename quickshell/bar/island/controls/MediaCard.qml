@@ -100,7 +100,7 @@ Card {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 3
-            visible: MediaService.seekable
+            visible: MediaService.hasDuration
             radius: 1.5
             color: Theme.islandSurfaceHover
 
@@ -122,7 +122,7 @@ Card {
 
             Text {
                 text: root.clock(MediaService.position)
-                visible: MediaService.seekable
+                visible: MediaService.hasDuration
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fontSizeLabel
                 color: Theme.textMuted
@@ -156,7 +156,7 @@ Card {
 
             Text {
                 text: root.clock(MediaService.length)
-                visible: MediaService.seekable
+                visible: MediaService.hasDuration
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fontSizeLabel
                 color: Theme.textMuted
