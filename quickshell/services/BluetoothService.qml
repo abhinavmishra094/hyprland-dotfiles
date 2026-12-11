@@ -16,8 +16,9 @@ import Quickshell.Io
 
 // The default adapter, flattened for the control centre.
 //
-// `enabled` on the adapter is writable, so nothing shells out here: the toggle
-// is a property assignment and the state comes back over D-Bus.
+// `enabled` on the adapter is writable, so the toggle is a property assignment
+// and the state comes back over D-Bus. The one exception is an rfkill block,
+// which is lifted with `rfkill` before powering on (see RFKILL below).
 Singleton {
     id: root
 
@@ -209,6 +210,52 @@ Singleton {
 
     function toggle(): void {
         if (root.available)
-            root.adapter.enabled = !root.adapter.enabled
+            root.setEnabled(!root.adapter.enabled)
+    }
+
+    // ── RFKILL ──────────────────────────────────────────────────────────────
+    //
+    // Quickshell refuses to power an adapter that rfkill has soft-blocked
+    // (left over from airplane mode, a previous session or the firmware), so
+    // turning it on first lifts the block, then powers the adapter once BlueZ
+    // reports it unblocked.
+    readonly property bool blocked: root.available
+        && root.adapter.state === BluetoothAdapterState.Blocked
+    property bool powerOnPending: false
+
+    function setEnabled(on: bool): void {
+        if (!root.available)
+            return
+        if (!on) {
+            root.powerOnPending = false
+            root.adapter.enabled = false
+            return
+        }
+        if (root.blocked) {
+            root.powerOnPending = true
+            root.unblocker.running = true
+            return
+        }
+        root.adapter.enabled = true
+    }
+
+    onBlockedChanged: {
+        if (!root.blocked && root.powerOnPending) {
+            root.powerOnPending = false
+            root.adapter.enabled = true
+        }
+    }
+
+    readonly property Process unblocker: Process {
+        command: ["rfkill", "unblock", "bluetooth"]
+        onExited: (code, status) => {
+            if (code !== 0) {
+                console.warn("rfkill unblock bluetooth failed with code", code)
+                root.powerOnPending = false
+            } else if (!root.blocked && root.powerOnPending) {
+                root.powerOnPending = false
+                root.adapter.enabled = true
+            }
+        }
     }
 }
